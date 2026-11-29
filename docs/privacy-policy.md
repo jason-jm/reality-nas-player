@@ -74,7 +74,7 @@ Reality NAS Player 的头显版本关闭了 Android 对应用数据的自动云�
 
 ## 变更与联系
 
-如果你对本政策有疑问，或希望就个人数据提出请求，请发邮件给 **The Reality Team**（[madeforyou2025@gmail.com](mailto:madeforyou2025@gmail.com)）。我们会使用你的邮箱地址和你在来信中提供的信息回复你。政策变更会公布在本页，并更新页首日期。
+如果你对本政策有疑问，或希望就个人数据提出请求，请发邮件给 **The Reality Team**（[therealityteam2026@gmail.com](mailto:therealityteam2026@gmail.com)）。我们会使用你的邮箱地址和你在来信中提供的信息回复你。政策变更会公布在本页，并更新页首日期。
 
 ---
 
@@ -90,4 +90,4 @@ Reality NAS Player 的头显版本关闭了 Android 对应用数据的自动云�
 - **Changing headsets.** Reality NAS Player excludes its app data from Android cloud backup and device-to-device transfer. On a new headset, add your media sources again. In Settings → Sync, you can choose your own NAS to carry over watch progress, favourites and manual matches.
 - **Permissions and deletion.** A local video scan requests media access. The foreground service supports long-running library indexing, and multicast supports cast discovery. Removing the app clears its local app data. You can remove downloaded media in the app and delete NAS sync data separately. Screenshots you save to the Pictures/Reality NAS Player album remain in the system gallery after uninstallation. You can delete them in the gallery. Screenshots saved by earlier versions remain in Pictures/Aura.
 
-For privacy questions or requests about your data, email **The Reality Team** at [madeforyou2025@gmail.com](mailto:madeforyou2025@gmail.com). We use your email address and the information you share to respond. We publish policy changes on this page and update the date at the top.
+For privacy questions or requests about your data, email **The Reality Team** at [therealityteam2026@gmail.com](mailto:therealityteam2026@gmail.com). We use your email address and the information you share to respond. We publish policy changes on this page and update the date at the top.
