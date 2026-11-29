@@ -1,24 +1,20 @@
 # Reality NAS Player 隐私政策 / Privacy Policy
 
-最后更新 / Last updated: 2026-11-21
+最后更新 / Last updated: 2026-11-29
 
-Reality NAS Player 是一款运行在 PICO 头显上的本地媒体库播放器。我们的原则很简单：**你的媒体数据属于你，Reality NAS Player 不收集、不上传、不分析任何个人信息。**
+Reality NAS Player 的开发者是 **The Reality Team**。本政策适用于 PICO 头显版，说明应用在头显上保存哪些数据，以及使用联网功能时哪些服务会收到数据。
 
-Reality NAS Player is a local media library player for PICO headsets. The principle is simple: **your media data belongs to you. Reality NAS Player collects, uploads and analyzes no personal information.**
+## 账号、统计与本地媒体
 
-## 我们不收集什么
-
-- **没有账号系统** —— Reality NAS Player 不要求注册，也没有登录。
+- **账号** —— 播放本地视频无需注册。连接需要登录的媒体服务器时，使用的是该服务器的账号。
 - **没有数据分析 / 埋点 / 广告 SDK** —— Reality NAS Player 不含任何第三方统计或广告组件。
-- **不上传你的文件** —— 你的本地视频、片库索引和观看记录保存在头显。启用同步后，进度和收藏还会写入你选择的 NAS 共享。
+- **本地媒体** —— 你的视频保存在头显或你选择的媒体服务器上。应用在头显上建立片库索引并保存观看记录。启用 NAS 同步后，进度和收藏也会写入你选择的共享文件夹。
 
 ## Reality NAS Player 什么时候联网，发送什么
 
-联网只发生在以下几类场景，且都可以关闭或不使用：
-
 ### 1. 刮削（获取海报和简介）
 
-扫描媒体库时，Reality NAS Player 会把**从你的文件名中解析出的标题、年份等关键词**（例如 `Interstellar 2014`）用于查询公开元数据服务。海报、简介、演员和评分的来源见下表。
+在线匹配默认开启。扫描媒体库时，应用会用**从文件名中解析出的片名、年份等关键词**（例如 `Interstellar 2014`）或公开作品编号，向下列服务查询海报、简介、演员或评分。
 
 | 服务 | 域名 | 用途 |
 |------|------|------|
@@ -33,32 +29,34 @@ Reality NAS Player is a local media library player for PICO headsets. The princi
 | AniList | graphql.anilist.co | 动画元数据 |
 | Bangumi 番组计划 | api.bgm.tv / lain.bgm.tv | 动画识别、中文简介、海报和分集 |
 | Jikan (MyAnimeList) | api.jikan.moe | 动画元数据补充 |
-| OMDb（用你填写的 API Key 查询） | www.omdbapi.com | IMDb / 烂番茄 / Metacritic 评分 |
+| OMDb（用你填写的 API Key 查询） | [www.omdbapi.com](https://www.omdbapi.com) | IMDb / 烂番茄 / Metacritic 评分 |
 | IMDb Datasets | datasets.imdbws.com | 评分数据集下载 |
 
-检索请求会使用标题、年份或公开的作品编号。IMDb 评分数据集以整表下载，在本机按编号查找。元数据请求**不包含**完整文件路径、你的媒体服务器地址、登录凭据或任何设备标识。这些服务各自的隐私政策适用于它们收到的请求。
+收到请求的服务可以看到连接所用的 IP 地址。如果你填写了 TMDB 或 OMDb 的个人 API 密钥，应用会在查询对应服务时发送该服务的密钥。IMDb 评分数据集以整表下载，应用在头显上按编号查找评分。元数据查询不发送完整文件路径、NAS 地址、NAS 登录凭据或设备标识。各服务按自己的隐私政策处理收到的请求。
 
 在「设置 → 刮削与元数据」中打开**离线刮削**后，Reality NAS Player 使用本地规则识别文件名，停止向外部元数据及图片服务发起请求。你选择的 NAS 播放和同步仍可使用。
 
-### 2. 你主动触发的下载
+### 2. 连接媒体服务器、播放与下载
 
-- **播放串流**：播放网络来源（SMB / FTP / SFTP / NFS / WebDAV / DLNA / Jellyfin）时，视频数据只在你的头显与**你自己的服务器**之间传输，不经过任何第三方。
-- **下载到本机**：你选择「下载到本机」时，文件从**你自己的服务器**复制到头显本地，不经过任何第三方。
+- 搜索局域网设备时，头显会向本地网络发送发现请求。添加来源时，应用会连接你指定的服务器，并在需要登录时使用你为该服务器填写的用户名、密码或令牌验证身份。
+- 播放或选择「下载到本机」时，头显直接从所选来源读取视频。支持的来源包括 SMB、WebDAV、NFS、FTP、SFTP、DLNA，以及 Jellyfin、Emby 和 Plex。传输是否加密取决于所选协议及服务器设置。
 
 ### 3. 接收投屏（默认关闭）
 
-在「设置 → 播放 → 接收投屏」打开后，头显会在**你的局域网内**以 DLNA 宣告自己，手机上的视频 App 才能在投屏列表里看到它。手机发来的是视频地址，头显直接从那个地址播放；Reality NAS Player 不经过任何自己的服务器，也不记录投过来的内容。关闭后头显立即从局域网里消失。
+打开「设置 → 播放 → 接收投屏」后，同一局域网内的播放设备可通过 DLNA 发现头显。投屏设备把视频地址发给头显，头显直接向该地址请求视频。关闭此设置会停止投屏接收服务。
 
 ### 4. 同步（默认关闭）
 
-在「设置 → 同步」打开后，Reality NAS Player 会在**你选定的 NAS 共享**顶层建一个隐藏文件夹「.aura」，把这台头显的观看进度、是否看过、收藏和你手动修正过的匹配写进去，并读取其他设备写的那部分，让你的几台设备保持一致。数据只在头显与**你自己的 NAS** 之间传输，不经过任何第三方；文件里带有你给这台头显起的名称，方便在其他设备上区分。关闭同步后不再读写这个文件夹；「删除同步文件夹」会把它从 NAS 上删掉。
+打开「设置 → 同步」后，应用会在你选择的 NAS 共享中创建隐藏文件夹 `.aura`。其中记录共享内的文件路径、观看进度、已看状态、收藏和你手动修正的影片匹配。其他使用同一共享的设备可读取这些记录。为区分设备，同步文件还包含设备名称、应用随机生成的同步标识、平台、应用版本和更新时间。
+
+关闭同步后，这台头显会停止读写同步文件。选择「删除同步文件夹」会删除 NAS 上所有设备的同步记录。仍开启同步的设备会在下次同步时重新写入各自的记录。
 
 ## 保存在本地的数据
 
 Reality NAS Player 将下列数据保存在头显的应用存储中，卸载时系统会删除这些本地副本。开启 NAS 同步后，观看进度、收藏和手动匹配也会写入你选择的共享文件夹。
 
 - 媒体库索引（识别出的影片信息）与海报缓存
-- 你的来源配置，包括 NAS / WebDAV / Jellyfin 的**地址、用户名与密码/令牌**——它们仅用于连接你自己的服务器，绝不上传
+- 媒体来源的地址及登录凭据，用于连接和验证你选择的服务器
 - 应用设置（含你自行填入的 API Key）
 - 收藏与观看历史
 - 「下载到本机」的视频副本——可在「已下载」页或「设置 → 媒体库 → 删除全部下载」中删除
@@ -76,18 +74,20 @@ Reality NAS Player 的头显版本关闭了 Android 对应用数据的自动云�
 
 ## 变更与联系
 
-本政策若有变更，将随应用更新一并发布。问题或建议请联系：madeforyou2025@gmail.com
+如果你对本政策有疑问，或希望就个人数据提出请求，请发邮件给 **The Reality Team**（[madeforyou2025@gmail.com](mailto:madeforyou2025@gmail.com)）。我们会使用你的邮箱地址和你在来信中提供的信息回复你。政策变更会公布在本页，并更新页首日期。
 
 ---
 
 ## English
 
-Reality NAS Player is a local video player for PICO headsets. It has no Reality NAS Player account, advertising or analytics. Your library index, server credentials and playback settings are stored on the headset.
+**The Reality Team** is the developer of Reality NAS Player. This policy covers the PICO headset app. You can play local videos without an account. The app has no advertising or analytics SDKs. It stores your library index, viewing history, server credentials and playback settings on your headset.
 
-- **Film identification.** When enabled, Reality NAS Player uses title and year keywords or public work IDs to look up posters and descriptions from every.film, NeoDB, TVmaze, Internet Archive, Wikidata, Open Film Database, TMDB, AniList, Bangumi and Jikan. Stremio Cinemeta can verify a series title, year, genre and public IMDb ID. For labelled NHK documentaries, the app reads a public title index and public post IDs from WordPress.com. It compares release filenames on the device. OMDb is used when you enter an API key. IMDb ratings are downloaded as a complete dataset and matched locally. Requests to these services do not include your file paths, NAS credentials or device identifiers. Offline identification stops external metadata and artwork requests. You can still play films from your own servers.
-- **Playback and downloads.** Reality NAS Player connects directly to the servers you configure, including for streaming and offline downloads. Connection security depends on the protocol and settings you choose.
-- **Casting and sync.** Both are off by default. Enabling the cast receiver lets phones on your network discover the headset and send a playback URL. Enabling sync stores viewing progress, favourites and manual matches in a hidden `.aura` directory in the NAS share you select. The records include the device name you set. You can disable either feature or delete the sync folder from settings.
+- **Film identification.** Online matching is on by default. During a scan, the app can send titles and years derived from filenames, or public work IDs, to every.film, NeoDB, TVmaze, Internet Archive, Wikidata, Open Film Database, TMDB, AniList, Bangumi or Jikan. Stremio Cinemeta can verify series details. For labelled NHK documentaries, the app downloads a public title index and looks up public post IDs on WordPress.com, then matches filenames on the headset. It downloads the full IMDb ratings dataset and looks up ratings locally.
+- **What metadata services receive.** Each service can see the IP address used for the connection. If you enter a personal TMDB or OMDb API key, the app sends it to that service when making a request. Metadata queries do not include full file paths, NAS addresses, NAS login credentials or device identifiers. Each provider handles requests under its own privacy policy. Turn on **Offline scraping** under Settings → Scraping to stop external metadata and artwork requests. You can still play videos from your NAS.
+- **Media servers and downloads.** When you search for devices, the headset sends discovery requests on your local network. It connects directly to the media server you select, uses that server’s credentials if required, and reads videos from it for playback or download. Connection security depends on the protocol and server settings.
+- **Casting.** The cast receiver is off by default. When you enable it, a device on your local network can discover the headset and send it a video URL. The headset then requests the video directly from that address.
+- **NAS sync.** Sync is off by default. When you enable it, the app writes file paths within the share, playback progress, watched status, favourites and manual matches to a hidden `.aura` folder on the NAS share you select. Other devices using that share can read the records. The records include the device name, a randomly generated sync ID, the platform, the app version and the update time. Turning sync off stops this headset from reading or writing sync files. Deleting the sync folder removes all devices’ records from the share. Devices with sync enabled will write their own records again the next time they sync.
 - **Changing headsets.** Reality NAS Player excludes its app data from Android cloud backup and device-to-device transfer. On a new headset, add your media sources again. In Settings → Sync, you can choose your own NAS to carry over watch progress, favourites and manual matches.
 - **Permissions and deletion.** A local video scan requests media access. The foreground service supports long-running library indexing, and multicast supports cast discovery. Removing the app clears its local app data. You can remove downloaded media in the app and delete NAS sync data separately. Screenshots you save to the Pictures/Reality NAS Player album remain in the system gallery after uninstallation. You can delete them in the gallery. Screenshots saved by earlier versions remain in Pictures/Aura.
 
-Contact for questions about this policy: madeforyou2025@gmail.com.
+For privacy questions or requests about your data, email **The Reality Team** at [madeforyou2025@gmail.com](mailto:madeforyou2025@gmail.com). We use your email address and the information you share to respond. We publish policy changes on this page and update the date at the top.
