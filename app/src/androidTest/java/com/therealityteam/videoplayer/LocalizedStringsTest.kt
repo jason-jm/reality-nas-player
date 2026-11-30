@@ -88,8 +88,8 @@ class LocalizedStringsTest {
         assertTrue("no plurals found", ids.isNotEmpty())
         val onlyOne = ids.mapNotNull { f ->
             val id = f.getInt(null)
-            val en = contextIn(Locale.ENGLISH).resources.getQuantityString(id, 2, 2)
-            val zh = contextIn(Locale.SIMPLIFIED_CHINESE).resources.getQuantityString(id, 2, 2)
+            val en = contextIn(Locale.ENGLISH).resources.getQuantityText(id, 2).toString()
+            val zh = contextIn(Locale.SIMPLIFIED_CHINESE).resources.getQuantityText(id, 2).toString()
             if (en == zh && en.any { it.code in 0x4E00..0x9FFF }) f.name else null
         }
         assertEquals("only Chinese, for every reader: $onlyOne", emptyList<String>(), onlyOne)
@@ -109,7 +109,7 @@ class LocalizedStringsTest {
         // A Japanese file name is read by a German reader exactly as by a Japanese one.
         val cn = file("[字幕组] 某番組 第07話 [BDRip].mkv")
         assertEquals(7.0, EpisodeNaming.parse(cn).episode)
-        assertEquals("Episode 7", EpisodeNaming.label(contextIn(Locale.GERMAN), cn))
+        assertEquals("Folge 7", EpisodeNaming.label(contextIn(Locale.GERMAN), cn))
 
         // Extras: a named type is translated, an acronym is not.
         val ncop = file("[Sub] Show [NCOP01][1080p].mkv")

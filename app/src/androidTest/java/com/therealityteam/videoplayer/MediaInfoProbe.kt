@@ -28,7 +28,7 @@ class MediaInfoProbe {
         println("INFOPROBE video='${info?.video}' audio='${info?.audio}'")
         inst.runOnMainSync { engine.release() }
         assertTrue("video line has resolution+codec, got '${info?.video}'",
-            info?.video?.contains("1280×720") == true && info.video!!.contains("AVC", true))
+            info?.video?.contains("1280×720") == true && info.video!!.contains("H.264", true))
         assertTrue("audio line has codec, got '${info?.audio}'",
             info?.audio?.contains("AAC", true) == true)
     }
