@@ -1,5 +1,6 @@
 package com.therealityteam.videoplayer.desktop.ui
 
+import com.therealityteam.videoplayer.data.source.JellyfinClient
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.getValue
@@ -17,6 +18,11 @@ import kotlinx.coroutines.launch
 
 /** The pages the library window moves between. The player covers the whole window instead. */
 sealed interface Page {
+    data class Server(val sourceId: String, val term: String = "",
+        val type: JellyfinClient.ItemType = JellyfinClient.ItemType.SERIES,
+        val show: JellyfinClient.Item? = null,
+        val season: JellyfinClient.Item? = null,
+        val path: List<JellyfinClient.Item> = emptyList()) : Page
     data object Wall : Page
     data class Detail(val key: String) : Page
     data object Sources : Page
@@ -43,6 +49,7 @@ class AppState(val graph: AppGraph, val scope: CoroutineScope) {
     private val stack = mutableStateListOf<Page>(Page.Wall)
     val page: Page get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1
+    internal fun isInHistory(page: Page): Boolean = stack.any { it === page }
 
     var playing by mutableStateOf<PlayRequest?>(null)
         private set

@@ -102,4 +102,11 @@
     <string name="lib_history_this_week">Săptămâna aceasta</string>
     <string name="lib_history_this_month">Luna aceasta</string>
     <string name="lib_history_earlier">Mai demult</string>
+    <string name="catalog_search_on">Caută pe %1$s</string>
+    <string name="catalog_series_on">Explorează serialele de pe %1$s</string>
+    <string name="catalog_episode_filter">Episoade</string>
+    <string name="emby_direct">Răsfoiește bibliotecile</string>
+    <string name="emby_connect">Conectare și răsfoire</string>
+    <string name="emby_include">Include în panoul de afișe</string>
+    <string name="emby_mode_hint">Activează pentru a scana serverul. Dezactivează pentru a vedea bibliotecile în ordinea stabilită pe server.</string>
 </resources>

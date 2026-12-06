@@ -95,4 +95,11 @@
     <string name="lib_history_this_week">Eerder deze week</string>
     <string name="lib_history_this_month">Eerder deze maand</string>
     <string name="lib_history_earlier">Daarvoor</string>
+    <string name="catalog_search_on">Zoeken op %1$s</string>
+    <string name="catalog_series_on">Series op %1$s bekijken</string>
+    <string name="catalog_episode_filter">Afleveringen</string>
+    <string name="emby_direct">Bibliotheken bekijken</string>
+    <string name="emby_connect">Verbinden en bekijken</string>
+    <string name="emby_include">Opnemen in de posterwand</string>
+    <string name="emby_mode_hint">Schakel dit in om de server te scannen. Schakel het uit om de bibliotheken in de volgorde van de server te bekijken.</string>
 </resources>

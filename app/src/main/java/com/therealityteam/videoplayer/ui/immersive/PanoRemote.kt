@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +29,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.IconButton
@@ -38,17 +41,18 @@ import com.pico.spatial.ui.design.ToggleIconButtonDefaults
 import com.pico.spatial.ui.design.VerticalDivider
 import com.pico.spatial.ui.platform.Material
 import com.pico.spatial.ui.foundation.material.backgroundMaterial
-import com.pico.spatial.ui.foundation.tooltip
-import com.pico.spatial.ui.graphics.TooltipDirection
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.therealityteam.videoplayer.R
 import com.therealityteam.videoplayer.data.playback.PlaybackState
 import com.therealityteam.videoplayer.platform.DeepLink
-import com.therealityteam.videoplayer.ui.player.PlaybackViewModel
+import com.therealityteam.videoplayer.ui.player.LocalPlaybackHint
 import com.therealityteam.videoplayer.ui.player.PLAYBACK_CONTROLS_WIDTH
 import com.therealityteam.videoplayer.ui.player.PlaybackControls
+import com.therealityteam.videoplayer.ui.player.PlaybackViewModel
 import com.therealityteam.videoplayer.ui.player.barMenuOpen
 import com.therealityteam.videoplayer.ui.player.closeBarMenus
+import com.therealityteam.videoplayer.ui.player.playbackHint
+import com.therealityteam.videoplayer.ui.player.rememberPlaybackHintState
 
 /**
  * 沉浸空间's remote: the few things a panorama needs while it is all round — play, a step back or on,
@@ -105,121 +109,133 @@ fun PanoRemote(vm: PlaybackViewModel, onLeave: () -> Unit) {
         }
         return
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val layout = pano
-        if (choosing && layout != null) {
-            Column(
-                modifier = Modifier
-                    .width(FORMAT_WIDTH)
-                    .clip(RoundedCornerShape(24.dp))
-                    .backgroundMaterial(style = Material.Thick)
-                    .padding(12.dp),
-            ) {
-                com.therealityteam.videoplayer.ui.player.PanoFormatTiles(vm, layout, columns = FORMAT_COLUMNS)
+    val hints = rememberPlaybackHintState(item?.id, choosing, turning)
+    CompositionLocalProvider(LocalPlaybackHint provides hints) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val layout = pano
+            if (choosing && layout != null) {
+                Column(
+                    modifier = Modifier
+                        .width(FORMAT_WIDTH)
+                        .clip(RoundedCornerShape(24.dp))
+                        .backgroundMaterial(style = Material.Thick)
+                        .padding(12.dp),
+                ) {
+                    com.therealityteam.videoplayer.ui.player.PanoFormatTiles(vm, layout, columns = FORMAT_COLUMNS)
+                }
             }
-        }
-        if (turning) {
+            if (turning) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(24.dp))
+                        .backgroundMaterial(style = Material.Thick)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    RemoteButton(R.drawable.ic_opt_turn_left, stringResource(R.string.pc_pano_turn_left)) { vm.turnPano(-TURN) }
+                    RemoteButton(R.drawable.ic_opt_turn_right, stringResource(R.string.pc_pano_turn_right)) { vm.turnPano(TURN) }
+                    VerticalDivider(modifier = Modifier.height(24.dp).padding(horizontal = 4.dp))
+                    RemoteButton(R.drawable.ic_opt_tilt_up, stringResource(R.string.pc_pano_tilt_up)) { vm.nudgeLevel(LEVEL, 0f) }
+                    RemoteButton(R.drawable.ic_opt_tilt_down, stringResource(R.string.pc_pano_tilt_down)) { vm.nudgeLevel(-LEVEL, 0f) }
+                    VerticalDivider(modifier = Modifier.height(24.dp).padding(horizontal = 4.dp))
+                    RemoteButton(R.drawable.ic_opt_roll_left, stringResource(R.string.pc_pano_roll_left)) { vm.nudgeLevel(0f, -LEVEL) }
+                    RemoteButton(R.drawable.ic_opt_level, stringResource(R.string.pc_pano_level)) { vm.resetLevel() }
+                    RemoteButton(R.drawable.ic_opt_roll_right, stringResource(R.string.pc_pano_roll_right)) { vm.nudgeLevel(0f, LEVEL) }
+                }
+            }
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .backgroundMaterial(style = Material.Thick)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                RemoteButton(R.drawable.ic_opt_turn_left, stringResource(R.string.pc_pano_turn_left)) { vm.turnPano(-TURN) }
-                RemoteButton(R.drawable.ic_opt_turn_right, stringResource(R.string.pc_pano_turn_right)) { vm.turnPano(TURN) }
-                VerticalDivider(modifier = Modifier.height(24.dp).padding(horizontal = 4.dp))
-                RemoteButton(R.drawable.ic_opt_tilt_up, stringResource(R.string.pc_pano_tilt_up)) { vm.nudgeLevel(LEVEL, 0f) }
-                RemoteButton(R.drawable.ic_opt_tilt_down, stringResource(R.string.pc_pano_tilt_down)) { vm.nudgeLevel(-LEVEL, 0f) }
-                VerticalDivider(modifier = Modifier.height(24.dp).padding(horizontal = 4.dp))
-                RemoteButton(R.drawable.ic_opt_roll_left, stringResource(R.string.pc_pano_roll_left)) { vm.nudgeLevel(0f, -LEVEL) }
-                RemoteButton(R.drawable.ic_opt_level, stringResource(R.string.pc_pano_level)) { vm.resetLevel() }
-                RemoteButton(R.drawable.ic_opt_roll_right, stringResource(R.string.pc_pano_roll_right)) { vm.nudgeLevel(0f, LEVEL) }
-            }
-        }
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(28.dp))
-                .backgroundMaterial(style = Material.Thick)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            RemoteButton(R.drawable.ic_pc_rewind, stringResource(R.string.pc_rewind_15)) { vm.seekBy(-STEP_MS) }
-            IconButton(onClick = { vm.manager.togglePlayPause() }, size = IconButtonDefaults.Max) {
-                Icon(
-                    painter = painterResource(if (playing) R.drawable.ic_pc_pause else R.drawable.ic_pc_play),
-                    contentDescription = stringResource(if (playing) R.string.pc_pause else R.string.pc_play),
-                    modifier = Modifier.size(22.dp),
+                RemoteButton(R.drawable.ic_pc_rewind, stringResource(R.string.pc_rewind_15)) { vm.seekBy(-STEP_MS) }
+                val playPause = stringResource(if (playing) R.string.pc_pause else R.string.pc_play)
+                IconButton(onClick = { vm.manager.togglePlayPause() }, modifier = Modifier.playbackHint(playPause), size = IconButtonDefaults.Max) {
+                    Icon(
+                        painter = painterResource(if (playing) R.drawable.ic_pc_pause else R.drawable.ic_pc_play),
+                        contentDescription = playPause,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                RemoteButton(R.drawable.ic_pc_forward, stringResource(R.string.pc_forward_15)) { vm.seekBy(STEP_MS) }
+                // Where the film is: a thin line, and the clock.
+                val hint by key(hints) { hints.text.collectAsState() }
+                Box(modifier = Modifier.width(140.dp), contentAlignment = Alignment.CenterStart) {
+                    val label = hint
+                    if (label != null) {
+                        Text(label, style = PicoTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Box(modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(PicoTheme.colorScheme.fillTertiary)) {
+                            val done = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                            Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(done).background(PicoTheme.colorScheme.labelPrimary))
+                        }
+                    }
+                }
+                Text(
+                    "${clock(position)} / ${clock(duration)}",
+                    style = PicoTheme.typography.bodyMedium,
+                    color = PicoTheme.colorScheme.labelSecondary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
+                VerticalDivider(modifier = Modifier.height(24.dp).padding(horizontal = 4.dp))
+                RemoteButton(R.drawable.ic_opt_recenter, stringResource(R.string.pc_pano_recenter)) { vm.recenterPano() }
+                val colors = PicoTheme.colorScheme
+                // 全景格式 only for a panorama (a flat film in a place has none to choose).
+                if (layout != null) ToggleIconButton(
+                    checked = choosing,
+                    onCheckedChange = { vm.remoteFormat.value = it; if (it) vm.remoteTurning.value = false },
+                    modifier = Modifier.playbackHint(stringResource(R.string.pc_pano_format)),
+                    size = ToggleIconButtonDefaults.Regular,
+                    colors = ToggleIconButtonDefaults.toggleIconButtonColors(
+                        checkedContainerColor = colors.fillSecondary,
+                        checkedContentColor = colors.labelPrimary,
+                        uncheckedContainerColor = Color.Transparent,
+                        uncheckedContentColor = colors.labelPrimary,
+                    ),
+                ) {
+                    Icon(painter = painterResource(R.drawable.ic_opt_pano_equirect), contentDescription = stringResource(R.string.pc_pano_format), modifier = Modifier.size(20.dp))
+                }
+                ToggleIconButton(
+                    checked = turning,
+                    onCheckedChange = { vm.remoteTurning.value = it; if (it) vm.remoteFormat.value = false },
+                    modifier = Modifier.playbackHint(stringResource(R.string.pc_pano_direction)),
+                    size = ToggleIconButtonDefaults.Regular,
+                    colors = ToggleIconButtonDefaults.toggleIconButtonColors(
+                        checkedContainerColor = colors.fillSecondary,
+                        checkedContentColor = colors.labelPrimary,
+                        uncheckedContainerColor = Color.Transparent,
+                        uncheckedContentColor = colors.labelPrimary,
+                    ),
+                ) {
+                    Icon(painter = painterResource(R.drawable.ic_opt_level), contentDescription = stringResource(R.string.pc_pano_direction), modifier = Modifier.size(20.dp))
+                }
+                val heightLabel = stringResource(R.string.remote_toggle_height)
+                val heightState = stringResource(if (eyeLevel) R.string.remote_eye_level else R.string.remote_below_eye)
+                ToggleIconButton(
+                    checked = eyeLevel,
+                    onCheckedChange = vm::setRemoteAtEyeLevel,
+                    modifier = Modifier
+                        .playbackHint("$heightLabel · $heightState")
+                        .semantics { stateDescription = heightState },
+                    size = ToggleIconButtonDefaults.Regular,
+                    colors = ToggleIconButtonDefaults.toggleIconButtonColors(
+                        checkedContainerColor = colors.fillSecondary,
+                        uncheckedContainerColor = Color.Transparent,
+                    ),
+                ) {
+                    Icon(painterResource(R.drawable.ic_opt_position), contentDescription = heightLabel, modifier = Modifier.size(20.dp))
+                }
+                RemoteButton(R.drawable.ic_pc_more, stringResource(R.string.screen_show_controls)) {
+                    vm.remoteFormat.value = false
+                    vm.remoteTurning.value = false
+                    expanded = true
+                }
+                RemoteButton(R.drawable.ic_opt_window, stringResource(R.string.pc_space_window), onClick = onLeave)
             }
-            RemoteButton(R.drawable.ic_pc_forward, stringResource(R.string.pc_forward_15)) { vm.seekBy(STEP_MS) }
-            // Where the film is: a thin line, and the clock.
-            Box(modifier = Modifier.width(140.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(PicoTheme.colorScheme.fillTertiary)) {
-                val done = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(done).background(PicoTheme.colorScheme.labelPrimary))
-            }
-            Text(
-                "${clock(position)} / ${clock(duration)}",
-                style = PicoTheme.typography.bodyMedium,
-                color = PicoTheme.colorScheme.labelSecondary,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            VerticalDivider(modifier = Modifier.height(24.dp).padding(horizontal = 4.dp))
-            RemoteButton(R.drawable.ic_opt_recenter, stringResource(R.string.pc_pano_recenter)) { vm.recenterPano() }
-            val colors = PicoTheme.colorScheme
-            // 全景格式 only for a panorama (a flat film in a place has none to choose).
-            if (layout != null) ToggleIconButton(
-                checked = choosing,
-                onCheckedChange = { vm.remoteFormat.value = it; if (it) vm.remoteTurning.value = false },
-                modifier = Modifier.tooltip(text = stringResource(R.string.pc_pano_format), direction = TooltipDirection.Top),
-                size = ToggleIconButtonDefaults.Regular,
-                colors = ToggleIconButtonDefaults.toggleIconButtonColors(
-                    checkedContainerColor = colors.fillSecondary,
-                    checkedContentColor = colors.labelPrimary,
-                    uncheckedContainerColor = Color.Transparent,
-                    uncheckedContentColor = colors.labelPrimary,
-                ),
-            ) {
-                Icon(painter = painterResource(R.drawable.ic_opt_pano_equirect), contentDescription = stringResource(R.string.pc_pano_format), modifier = Modifier.size(20.dp))
-            }
-            ToggleIconButton(
-                checked = turning,
-                onCheckedChange = { vm.remoteTurning.value = it; if (it) vm.remoteFormat.value = false },
-                modifier = Modifier.tooltip(text = stringResource(R.string.pc_pano_direction), direction = TooltipDirection.Top),
-                size = ToggleIconButtonDefaults.Regular,
-                colors = ToggleIconButtonDefaults.toggleIconButtonColors(
-                    checkedContainerColor = colors.fillSecondary,
-                    checkedContentColor = colors.labelPrimary,
-                    uncheckedContainerColor = Color.Transparent,
-                    uncheckedContentColor = colors.labelPrimary,
-                ),
-            ) {
-                Icon(painter = painterResource(R.drawable.ic_opt_level), contentDescription = stringResource(R.string.pc_pano_direction), modifier = Modifier.size(20.dp))
-            }
-            val heightLabel = stringResource(R.string.remote_toggle_height)
-            val heightState = stringResource(if (eyeLevel) R.string.remote_eye_level else R.string.remote_below_eye)
-            ToggleIconButton(
-                checked = eyeLevel,
-                onCheckedChange = vm::setRemoteAtEyeLevel,
-                modifier = Modifier
-                    .tooltip(text = "$heightLabel\n$heightState", direction = TooltipDirection.Top)
-                    .semantics { stateDescription = heightState },
-                size = ToggleIconButtonDefaults.Regular,
-                colors = ToggleIconButtonDefaults.toggleIconButtonColors(
-                    checkedContainerColor = colors.fillSecondary,
-                    uncheckedContainerColor = Color.Transparent,
-                ),
-            ) {
-                Icon(painterResource(R.drawable.ic_opt_position), contentDescription = heightLabel, modifier = Modifier.size(20.dp))
-            }
-            RemoteButton(R.drawable.ic_pc_more, stringResource(R.string.screen_show_controls)) {
-                vm.remoteFormat.value = false
-                vm.remoteTurning.value = false
-                expanded = true
-            }
-            RemoteButton(R.drawable.ic_opt_window, stringResource(R.string.pc_space_window), onClick = onLeave)
         }
     }
 }
@@ -228,7 +244,7 @@ fun PanoRemote(vm: PlaybackViewModel, onLeave: () -> Unit) {
 private fun RemoteButton(icon: Int, desc: String, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.tooltip(text = desc, direction = TooltipDirection.Top),
+        modifier = Modifier.playbackHint(desc),
         size = IconButtonDefaults.Regular,
         colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Transparent, contentColor = PicoTheme.colorScheme.labelPrimary),
     ) {

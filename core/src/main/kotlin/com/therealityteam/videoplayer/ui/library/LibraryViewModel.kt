@@ -17,6 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -79,6 +82,25 @@ class LibraryViewModel(
     private fun scanDirs(): List<String> = platform.localScanDirs()
 
     val items: StateFlow<List<MediaItem>> = repo.items
+    private val _wallLive = MutableStateFlow(false)
+    private val directSources = sources.map { all -> all.filter { it.directEmby }.mapTo(HashSet()) { it.id } }.distinctUntilChanged()
+    private val indexedItems = combine(repo.items, directSources, repo.loaded) { all, ids, _ ->
+        if (ids.isEmpty()) all else all.filterNot { it.sourceId in ids }
+    }
+
+    /** Personal shelves can open an original server item without running the local classifier on its library. */
+    val directPersonalCards = combine(repo.items, directSources) { all, ids ->
+        if (ids.isEmpty()) emptyList() else all.asSequence().filter {
+            it.sourceId in ids && (it.favorite || it.progress.started || it.progress.watched)
+        }.map { item ->
+            MediaGroup(key = "server-item:${item.id}", title = listOfNotNull(item.title, item.season?.let { "S$it" }, item.episode?.let { "E$it" }).joinToString(" · "),
+                year = item.year, posterPath = item.posterPath, backdropPath = item.backdropPath,
+                dominantColor = item.dominantColor, runtime = item.runtime, certification = item.certification,
+                ratings = item.ratings, isSeries = false, seasonal = false,
+                category = if (item.certification == "R18+") LibCategory.ADULT else LibCategory.OTHER,
+                count = 1, items = listOf(item))
+        }.toList()
+    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /**
      * The poster wall's cards, computed OFF the main thread. Grouping a big library takes real
@@ -144,7 +166,7 @@ class LibraryViewModel(
     }
 
     @OptIn(kotlinx.coroutines.FlowPreview::class)
-    val groups: StateFlow<List<MediaGroup>> = repo.items
+    val groups: StateFlow<List<MediaGroup>> = indexedItems
         // A scrape upserts continuously, so a quarter-second of quiet arrives the moment one regroup
         // finishes and the next begins immediately. Watched during a real NAS scrape: 61 regroups in
         // 105 seconds, about 1.7s each — a core spent redrawing the wall, taken from the scrape that
@@ -157,7 +179,7 @@ class LibraryViewModel(
             // same answer, so it goes out at once and the wall is usable while the real grouping is
             // still running — see GroupCache. The real one is computed anyway and replaces it: if
             // the two agree, which is what is expected, nobody sees anything happen.
-            if (!cacheTried && repo.loaded.value && items.isNotEmpty()) {
+            if (!cacheTried && repo.loaded.value && items.isNotEmpty() && sources.value.none { it.directEmby }) {
                 cacheTried = true
                 val t = elapsedMillis()
                 // The cards to draw with come from the snapshot, which is read on its own and is
@@ -188,6 +210,7 @@ class LibraryViewModel(
                 val refreshed = GroupRefresh.refreshed(prevGroups, items)
                 groupedItems = items
                 groupedCards = refreshed
+                if (repo.loaded.value) _wallLive.value = true
                 emit(refreshed)
                 return@transform
             }
@@ -231,7 +254,6 @@ class LibraryViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    private val _wallLive = MutableStateFlow(false)
 
     private companion object {
         /** How long the first regroup waits for the painted snapshot before grouping from scratch. */
@@ -253,6 +275,7 @@ class LibraryViewModel(
      * shows the wall while the library is still being read and grouped.
      */
     val wallSnapshot: StateFlow<List<MediaGroup>> = kotlinx.coroutines.flow.flow {
+        if (sources.value.any { it.directEmby }) return@flow
         emit(WallSnapshot.load(platform.filesDir).also { s -> s.forEach { g -> if (g.titleKey.isNotEmpty()) knownTitleKeys.putIfAbsent(g.title, g.titleKey) } })
     }
         .flowOn(Dispatchers.IO)
@@ -327,7 +350,7 @@ class LibraryViewModel(
         val now = com.therealityteam.videoplayer.data.scrape.TmdbConfig.language
         val stamp = languageStamp()
         val was = runCatching { stamp.readText().trim() }.getOrNull()
-        if (was == null || repo.all().none { it.scrapeStatus == ScrapeStatus.MATCHED }) {
+        if (was == null || scanner.indexedItems().none { it.scrapeStatus == ScrapeStatus.MATCHED }) {
             runCatching { stamp.parentFile?.mkdirs(); stamp.writeText(now) }
             return
         }
@@ -336,7 +359,7 @@ class LibraryViewModel(
         runTask {
             relocalizeTried = now // once a launch: with the network down every work fails, and this would go round
             _taskProgress.value = TaskProgress(TaskPhase.SCRAPING, 0, 0)
-            val rewritten = scrape.relocalize(repo.all()) { done, total -> _taskProgress.value = TaskProgress(TaskPhase.SCRAPING, done, total) }
+            val rewritten = scrape.relocalize(scanner.indexedItems()) { done, total -> _taskProgress.value = TaskProgress(TaskPhase.SCRAPING, done, total) }
             // Stamped with what was asked for (a change meanwhile is the next pass's) — once something answered.
             if (rewritten > 0) runCatching { stamp.writeText(now) }
         }
@@ -346,7 +369,7 @@ class LibraryViewModel(
     @Volatile private var relocalizeTried: String? = null
 
     private fun resumeInterruptedScrape() {
-        val interrupted = repo.all().count {
+        val interrupted = scanner.indexedItems().count {
             it.scrapeStatus == ScrapeStatus.PENDING || it.scrapeStatus == ScrapeStatus.ERROR
         }
         if (interrupted == 0) return
@@ -405,7 +428,7 @@ class LibraryViewModel(
         _taskProgress.value = TaskProgress(TaskPhase.SCRAPING, 0, 0)
         var looked = 0
         val words = only?.split('|')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-        val library = repo.all().let { all -> if (words.isEmpty()) all else all.filter { item -> words.any { item.path.contains(it) } } }
+        val library = scanner.indexedItems().let { all -> if (words.isEmpty()) all else all.filter { item -> words.any { item.path.contains(it) } } }
         scrape.scrapeAll(library) { done, total ->
             looked = total
             _taskProgress.value = TaskProgress(TaskPhase.SCRAPING, done, total)
@@ -416,10 +439,18 @@ class LibraryViewModel(
 
     // ---- Network/local sources --------------------------------------------------------------
 
-    /** Add a source, persist it, and scan it into the library immediately. */
+    /** A direct Emby mount is first opened by the catalogue UI. */
     fun addSource(config: MediaSourceConfig) {
         sourceRepo.upsert(config)
         rescanSource(config)
+    }
+
+    fun setIncludeInLibrary(id: String, include: Boolean) {
+        val updated = sourceRepo.setIncludeInLibrary(id, include) ?: return
+        if (updated.directEmby) {
+            synchronized(taskLock) { waiting.remove(id) }
+            _scanStatus.update { it - id }
+        } else rescanSource(updated)
     }
 
     fun removeSource(id: String) {
@@ -432,6 +463,7 @@ class LibraryViewModel(
      * the task that is running (shown as scanning meanwhile).
      */
     fun rescanSource(config: MediaSourceConfig) {
+        if (!scanner.canScan(config)) return
         val now = synchronized(taskLock) {
             if (busy) { waiting[config.id] = config; false } else { busy = true; true }
         }
@@ -444,14 +476,14 @@ class LibraryViewModel(
      * instead of blocking each share's discovery behind the previous share's rate-limited scrape.
      */
     fun scanAllSources() = runTask {
-        for (config in sourceRepo.all()) {
+        for (config in sourceRepo.all().filter(scanner::canScan)) {
             setStatus(config.id, ScanState.Scanning)
             _taskProgress.value = TaskProgress(TaskPhase.SCANNING, 0, 0) // discovery: total unknown
             runCatching { scanner.discover(config) }
                 .onSuccess { n -> setStatus(config.id, ScanState.Done(n)) }
                 .onFailure { e -> setStatus(config.id, ScanState.Failed(faultOf(e), e.message)) }
         }
-        scrape.scrapeAll(repo.all()) { done, total -> _taskProgress.value = TaskProgress(TaskPhase.SCRAPING, done, total) }
+        scrape.scrapeAll(scanner.indexedItems()) { done, total -> _taskProgress.value = TaskProgress(TaskPhase.SCRAPING, done, total) }
         annotateStatuses()
     }
 
@@ -467,15 +499,15 @@ class LibraryViewModel(
     fun newFilesShown() { _newFiles.value = null }
 
     fun scanForNew() = runTask {
-        val before = repo.all().mapTo(HashSet()) { it.id }
-        for (config in sourceRepo.all()) {
+        val before = scanner.indexedItems().mapTo(HashSet()) { it.id }
+        for (config in sourceRepo.all().filter(scanner::canScan)) {
             setStatus(config.id, ScanState.Scanning)
             _taskProgress.value = TaskProgress(TaskPhase.SCANNING, 0, 0)
             runCatching { scanner.discover(config) }
                 .onSuccess { n -> setStatus(config.id, ScanState.Done(n)) }
                 .onFailure { e -> setStatus(config.id, ScanState.Failed(faultOf(e), e.message)) }
         }
-        val fresh = repo.all().filter { it.id !in before || it.scrapeStatus == ScrapeStatus.PENDING }
+        val fresh = scanner.indexedItems().filter { it.id !in before || it.scrapeStatus == ScrapeStatus.PENDING }
         Log.i("AuraScan", "scan for new: ${fresh.size} new files")
         if (fresh.isNotEmpty()) {
             scrape.scrapeAll(fresh) { done, total -> _taskProgress.value = TaskProgress(TaskPhase.SCRAPING, done, total) }
@@ -486,6 +518,7 @@ class LibraryViewModel(
 
     /** Scan one source: per-source status + the global 扫描→刮削 progress bar. No coroutine of its own. */
     private suspend fun scanOne(config: MediaSourceConfig) {
+        if (!scanner.canScan(config)) return
         setStatus(config.id, ScanState.Scanning)
         _taskProgress.value = TaskProgress(TaskPhase.SCANNING, 0, 0) // discovery: total unknown
         runCatching {
@@ -508,7 +541,7 @@ class LibraryViewModel(
             }
             else -> scanStartedAt.remove(id)
         }
-        _scanStatus.value = _scanStatus.value + (id to state)
+        _scanStatus.update { if (sourceRepo.get(id)?.directEmby == true) it - id else it + (id to state) }
     }
 
     /** After a scrape pass, every finished source carries the pass's caveat (or none). */
@@ -578,7 +611,7 @@ class LibraryViewModel(
                 // value, still empty while the live cards are being romanised (2.5 s past going live,
                 // more than the debounce). It was written, and a process ended in those seconds — a
                 // film opened straight away, then closed — left the next launch an empty wall for 6 s.
-                if (g.isEmpty() && repo.items.value.isNotEmpty()) return@collect
+                if (g.isEmpty() && scanner.indexedItems().isNotEmpty()) return@collect
                 // The same cards with their files further along (a film playing): the bars on them can
                 // wait a couple of minutes — the progress sidecar has the positions meanwhile.
                 val last = saved

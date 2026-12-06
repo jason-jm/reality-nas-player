@@ -88,4 +88,11 @@
     <string name="lib_history_this_week">本周</string>
     <string name="lib_history_this_month">本月</string>
     <string name="lib_history_earlier">更早</string>
+    <string name="catalog_search_on">在 %1$s 上搜索</string>
+    <string name="catalog_series_on">浏览 %1$s 上的剧集</string>
+    <string name="catalog_episode_filter">单集</string>
+    <string name="emby_direct">直接浏览媒体库</string>
+    <string name="emby_connect">连接并浏览</string>
+    <string name="emby_include">加入统一海报墙</string>
+    <string name="emby_mode_hint">开启后会扫描此服务器。关闭后按服务器原有的媒体库和顺序浏览。</string>
 </resources>

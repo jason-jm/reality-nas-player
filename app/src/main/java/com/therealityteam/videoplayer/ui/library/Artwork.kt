@@ -1,5 +1,8 @@
 package com.therealityteam.videoplayer.ui.library
 
+import com.therealityteam.videoplayer.data.source.ServerArtwork
+import com.therealityteam.videoplayer.data.repository.SourceRepository
+import org.koin.core.context.GlobalContext
 import android.content.Context
 import android.graphics.BitmapFactory
 import com.therealityteam.videoplayer.data.model.MediaItem
@@ -155,12 +158,17 @@ suspend fun decodeArtwork(path: String?, reqWidthPx: Int): ImageBitmap? {
     val key = "$path@$reqWidthPx"
     decoded.get(key)?.let { return it }
     return withContext(Dispatchers.IO) {
+        val local = if (ServerArtwork.isReference(path)) {
+            val koin = GlobalContext.get()
+            ServerArtwork.resolve(path, koin.get<ArtworkCache>(), koin.get<SourceRepository>()::get)
+        } else path
+        if (local == null) return@withContext null
         runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
+            BitmapFactory.decodeFile(local, bounds)
             val srcWidth = bounds.outWidth
             if (srcWidth <= 0) return@runCatching null
-            BitmapFactory.decodeFile(path, optionsFor(srcWidth, reqWidthPx))
+            BitmapFactory.decodeFile(local, optionsFor(srcWidth, reqWidthPx))
                 ?.asImageBitmap()?.also { decoded.put(key, it) }
         }.getOrNull()
     }

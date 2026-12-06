@@ -1,4 +1,4 @@
-# Reality NAS Player 1.2.1 (9)
+# Reality NAS Player 1.3.0 (11)
 
 ## 中文审核说明
 
@@ -21,3 +21,9 @@ Reality NAS Player plays films supplied by the viewer. The included `Reality-NAS
 4. In the playback controls, choose **Viewing space → Places → Space lounge**. Open **Seat** and switch between **Center** and **Right window**. The window frames, Earth and the cinema screen should shift relative to the viewer.
 
 5. To check movie matching, make a second copy of the supplied test pattern named `Interstellar.2014.mp4`. Scan that folder with the default online settings. The library should show the 2014 film and its poster. Playing the copy still shows the supplied test pattern.
+
+## 1.3.0 播放交互 / Playback controls
+
+暂停测试片，看向轨道上的空白位置。目标时间出现在轨道上方，轻捏即可跳转。看向圆点附近，圆点会放大，捏住后左右拖动，松手后停在目标时间。
+
+Pause the sample and look at an empty point on the timeline. The time appears above the track. Pinch to jump there. Look near the playhead to enlarge it, then pinch, drag and release to seek.

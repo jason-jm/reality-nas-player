@@ -95,4 +95,11 @@
     <string name="lib_history_this_week">Aiemmin tällä viikolla</string>
     <string name="lib_history_this_month">Aiemmin tässä kuussa</string>
     <string name="lib_history_earlier">Sitä ennen</string>
+    <string name="catalog_search_on">Hae palvelimelta %1$s</string>
+    <string name="catalog_series_on">Selaa palvelimen %1$s sarjoja</string>
+    <string name="catalog_episode_filter">Jaksot</string>
+    <string name="emby_direct">Selaa kirjastoja</string>
+    <string name="emby_connect">Yhdistä ja selaa</string>
+    <string name="emby_include">Lisää julisteseinälle</string>
+    <string name="emby_mode_hint">Ota käyttöön, jos haluat skannata palvelimen. Muuten kirjastot näkyvät palvelimen järjestyksessä.</string>
 </resources>

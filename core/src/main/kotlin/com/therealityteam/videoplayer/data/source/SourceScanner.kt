@@ -51,10 +51,23 @@ class SourceScanner(
 ) {
     private val byType = providers.associateBy { it.type }
 
+    fun canScan(config: MediaSourceConfig): Boolean {
+        if (!config.enabled || config.directEmby) return false
+        if (config.type != SourceType.EMBY) return true
+        val current = sourceRepo.get(config.id) ?: return false
+        return current.enabled && !current.directEmby && current.type == config.type && current.uri == config.uri &&
+            current.username == config.username && current.password == config.password
+    }
+
+    fun indexedItems(): List<MediaItem> {
+        val direct = sourceRepo.all().filter { it.directEmby }.mapTo(HashSet()) { it.id }
+        return if (direct.isEmpty()) repo.all() else repo.all().filterNot { it.sourceId in direct }
+    }
+
     /** Scan every enabled configured source. @return total items discovered. */
     suspend fun scanAll(): Int {
         var total = 0
-        for (config in sourceRepo.all().filter { it.enabled }) {
+        for (config in sourceRepo.all().filter(::canScan)) {
             total += runCatching { scan(config) }.getOrDefault(0)
         }
         return total
@@ -68,9 +81,11 @@ class SourceScanner(
         config: MediaSourceConfig,
         onScrapeProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): Int {
+        if (!canScan(config)) return 0
         val n = discover(config)
+        if (!canScan(config)) return 0
         // What the source brought, and anything still waiting — not the library's unmatched files again.
-        scrape.scrapeAll(repo.all(), retryUnmatched = false, onProgress = onScrapeProgress)
+        scrape.scrapeAll(indexedItems(), retryUnmatched = false, onProgress = onScrapeProgress)
         return n
     }
 
@@ -81,6 +96,7 @@ class SourceScanner(
      * @return number of items discovered.
      */
     suspend fun discover(config: MediaSourceConfig): Int {
+        if (!canScan(config)) return 0
         if (config.type == SourceType.JELLYFIN || config.type == SourceType.EMBY) return discoverJellyfin(config)
         if (config.type == SourceType.PLEX) return discoverPlex(config)
         val provider = byType[config.type] ?: return 0
@@ -176,35 +192,39 @@ class SourceScanner(
      * A Jellyfin source arrives ALREADY MATCHED — items go straight into the library and the
      * scrape pass that follows finds nothing to do for them. Two departures from the file walk:
      * progress/favorites are carried over by id (a fresh mapping would wipe them on every scan),
-     * and the purge runs unconditionally — allItems either completes or throws, so unlike a
-     * flaky SMB walk a short result here really does mean the server has less.
+     * and a complete movie scan can remove films the server no longer lists. Episodes opened
+     * on demand keep their progress when they are outside the scope of a scan.
      */
     private suspend fun discoverJellyfin(config: MediaSourceConfig): Int {
         val jf = jellyfin ?: return 0
-        val result = jf.listMatched(config)
-        return adoptServerItems(config, result.items, result.token, result.userId)
+        val revision = sourceRepo.scanRevision(config.id)
+        val result = try {
+            jf.listMatched(config, sourceRepo) {
+                if (!canScan(config) || sourceRepo.scanRevision(config.id) != revision) throw ScanModeChanged()
+            }
+        } catch (_: ScanModeChanged) {
+            return 0
+        }
+        return adoptServerItems(config, result.items, result.token, result.userId, preserveEpisodes = true, revision = revision)
     }
+
+    private class ScanModeChanged : Exception()
 
     private suspend fun discoverPlex(config: MediaSourceConfig): Int {
         val px = plex ?: return 0
+        val revision = sourceRepo.scanRevision(config.id)
         val result = px.listMatched(config)
-        return adoptServerItems(config, result.items, result.token)
+        return adoptServerItems(config, result.items, result.token, revision = revision)
     }
 
-    /** A media server's items replace the source's entries wholesale, keeping progress and favourites. */
-    private suspend fun adoptServerItems(config: MediaSourceConfig, fresh: List<MediaItem>, token: String, userId: String? = null): Int {
-        val keep = repo.all().asSequence().filter { it.sourceId == config.id }.associateBy { it.id }
-        val items = fresh.map { fresh ->
-            keep[fresh.id]?.let { old ->
-                fresh.copy(progress = old.progress, favorite = old.favorite)
-            } ?: fresh
+    /** Reconcile the completed scope while preserving local watch history and favourites. */
+    private suspend fun adoptServerItems(config: MediaSourceConfig, fresh: List<MediaItem>, token: String, userId: String? = null, preserveEpisodes: Boolean = false, revision: Long): Int {
+        val applied = sourceRepo.finishScan(config, token, userId, revision) {
+            repo.updateServerItems(config.id, fresh, complete = true, keepEpisodes = preserveEpisodes, keepPersonal = config.type == SourceType.EMBY)
         }
-        repo.upsertAll(items)
-        repo.retainForSource(config.id, items.mapTo(HashSet()) { it.id })
+        if (!applied) return 0
         repo.flush()
-        // Playback needs the fresh session token; the item paths stay token-free on purpose.
-        sourceRepo.upsert(config.copy(token = token, serverUserId = userId ?: config.serverUserId))
-        return items.size
+        return fresh.size
     }
 
     private fun buildItem(

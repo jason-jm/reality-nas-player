@@ -109,4 +109,11 @@
     <string name="lib_history_this_week">Dříve tento týden</string>
     <string name="lib_history_this_month">Dříve tento měsíc</string>
     <string name="lib_history_earlier">Ještě dříve</string>
+    <string name="catalog_search_on">Hledat na %1$s</string>
+    <string name="catalog_series_on">Procházet seriály na %1$s</string>
+    <string name="catalog_episode_filter">Díly</string>
+    <string name="emby_direct">Procházet knihovny</string>
+    <string name="emby_connect">Připojit a procházet</string>
+    <string name="emby_include">Přidat na nástěnku plakátů</string>
+    <string name="emby_mode_hint">Po zapnutí se server prohledá. Po vypnutí se knihovny zobrazí v pořadí ze serveru.</string>
 </resources>

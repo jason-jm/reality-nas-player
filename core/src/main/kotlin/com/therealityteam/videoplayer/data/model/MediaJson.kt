@@ -157,6 +157,7 @@ object MediaJson {
         serverUserId = o.optStringOrNull("serverUserId"),
         enabled = o.optBoolean("enabled", true),
         addedAt = o.optLong("addedAt", 0L),
+        includeInLibrary = o.optBoolean("includeInLibrary", true), // Existing sources were indexed.
     )
 
     fun source(s: MediaSourceConfig): JSONObject = JSONObject().apply {
@@ -169,6 +170,7 @@ object MediaJson {
         s.token?.let { put("token", it) }
         putOpt("serverUserId", s.serverUserId)
         put("enabled", s.enabled)
+        if (s.type == SourceType.EMBY) put("includeInLibrary", s.includeInLibrary)
         put("addedAt", s.addedAt)
     }
 

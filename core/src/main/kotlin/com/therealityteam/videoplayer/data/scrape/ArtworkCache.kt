@@ -28,7 +28,7 @@ class ArtworkCache(filesDir: File, private val sampler: ImageSampler) {
 
     private val dir = File(filesDir, "aura/artwork").apply { mkdirs() }
 
-    suspend fun cache(url: String?, key: String): String? = withContext(Dispatchers.IO) {
+    suspend fun cache(url: String?, key: String, headers: Map<String, String> = emptyMap()): String? = withContext(Dispatchers.IO) {
         if (url.isNullOrBlank()) return@withContext null
         // Key the file by the URL too: posters are immutable per URL, so a changed match
         // (wrong -> corrected, or a manual re-match) yields a new file instead of serving the
@@ -39,7 +39,7 @@ class ArtworkCache(filesDir: File, private val sampler: ImageSampler) {
         if (dest.exists() && dest.length() > 0) return@withContext dest.absolutePath
         val partial = File.createTempFile("art-", ".part", dir)
         try {
-            if (Http.download(url, partial)) publish(partial, key, dest) else null
+            if (Http.download(url, partial, headers)) publish(partial, key, dest) else null
         } finally {
             partial.delete()
         }

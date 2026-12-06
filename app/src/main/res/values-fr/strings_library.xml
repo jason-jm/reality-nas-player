@@ -102,4 +102,11 @@
     <string name="lib_history_this_week">Plus tôt cette semaine</string>
     <string name="lib_history_this_month">Plus tôt ce mois-ci</string>
     <string name="lib_history_earlier">Avant</string>
+    <string name="catalog_search_on">Rechercher sur %1$s</string>
+    <string name="catalog_series_on">Parcourir les séries sur %1$s</string>
+    <string name="catalog_episode_filter">Épisodes</string>
+    <string name="emby_direct">Parcourir les médiathèques</string>
+    <string name="emby_connect">Se connecter et parcourir</string>
+    <string name="emby_include">Inclure dans le mur d’affiches</string>
+    <string name="emby_mode_hint">Activez cette option pour analyser le serveur. Désactivez-la pour parcourir les médiathèques dans l’ordre du serveur.</string>
 </resources>

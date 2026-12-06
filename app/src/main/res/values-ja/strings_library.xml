@@ -88,4 +88,11 @@
     <string name="lib_history_this_week">今週</string>
     <string name="lib_history_this_month">今月</string>
     <string name="lib_history_earlier">それ以前</string>
+    <string name="catalog_search_on">%1$s で検索</string>
+    <string name="catalog_series_on">%1$s のシリーズを閲覧</string>
+    <string name="catalog_episode_filter">エピソード</string>
+    <string name="emby_direct">ライブラリを直接見る</string>
+    <string name="emby_connect">接続して開く</string>
+    <string name="emby_include">ポスター一覧に追加</string>
+    <string name="emby_mode_hint">オンにするとこのサーバーをスキャンします。オフにするとサーバーのライブラリを元の順番で表示します。</string>
 </resources>

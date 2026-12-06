@@ -95,4 +95,11 @@
     <string name="lib_history_this_week">Bu hafta</string>
     <string name="lib_history_this_month">Bu ay</string>
     <string name="lib_history_earlier">Daha önce</string>
+    <string name="catalog_search_on">%1$s üzerinde ara</string>
+    <string name="catalog_series_on">%1$s üzerindeki dizilere göz at</string>
+    <string name="catalog_episode_filter">Bölümler</string>
+    <string name="emby_direct">Kitaplıklara göz at</string>
+    <string name="emby_connect">Bağlan ve göz at</string>
+    <string name="emby_include">Afiş duvarına ekle</string>
+    <string name="emby_mode_hint">Sunucuyu taramak için açın. Kitaplıkları sunucudaki sırasıyla görmek için kapatın.</string>
 </resources>

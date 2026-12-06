@@ -32,6 +32,13 @@ interface MediaRepository {
     fun upsert(item: MediaItem)
     fun upsertAll(newItems: List<MediaItem>)
 
+    /** Reconcile server-owned metadata with the latest local watch state in one repository operation. */
+    fun updateServerItems(sourceId: String, incoming: List<MediaItem>, complete: Boolean, keepEpisodes: Boolean, keepPersonal: Boolean = false) {
+        val merged = mergeServerItems(all(), sourceId, incoming, complete, keepEpisodes, keepPersonal).filter { it.sourceId == sourceId }
+        replaceAll(merged)
+        if (complete) retainForSource(sourceId, merged.mapTo(HashSet()) { it.id })
+    }
+
     /**
      * Overwrite many existing items at once.
      *
@@ -514,6 +521,16 @@ class JsonMediaRepository(
         persist()
     } }
 
+    override fun updateServerItems(sourceId: String, incoming: List<MediaItem>, complete: Boolean, keepEpisodes: Boolean, keepPersonal: Boolean) {
+        ensureLoaded()
+        synchronized(lock) {
+            val updated = mergeServerItems(_items.value, sourceId, incoming, complete, keepEpisodes, keepPersonal)
+            if (updated == _items.value) return
+            publish(updated)
+            persist()
+        }
+    }
+
     override fun replaceAll(items: List<MediaItem>) { ensureLoaded(); synchronized(lock) {
         if (items.isEmpty()) return
         val list = _items.value.toMutableList()
@@ -647,4 +664,28 @@ class JsonMediaRepository(
             if (persistLibrary) persist()
         }
     } }
+}
+
+private fun mergeServerItems(
+    current: List<MediaItem>, sourceId: String, incoming: List<MediaItem>, complete: Boolean, keepEpisodes: Boolean, keepPersonal: Boolean,
+): List<MediaItem> {
+    val fresh = incoming.associateByTo(LinkedHashMap()) { it.id }
+    val result = ArrayList<MediaItem>(current.size)
+    for (old in current) {
+        if (old.sourceId != sourceId) { result.add(old); continue }
+        val item = fresh.remove(old.id)
+        if (item != null) {
+            result += if (old.userMatched) old else item.copy(
+                addedAt = old.addedAt, progress = old.progress, favorite = old.favorite,
+                audioTrackId = old.audioTrackId, subtitleTrackId = old.subtitleTrackId,
+                video = if (old.video.userOverridden || old.video.fromFile) old.video else item.video,
+                dominantColor = if (old.posterPath == item.posterPath) old.dominantColor else item.dominantColor,
+            )
+        } else if (!complete || (keepEpisodes && old.kind == com.therealityteam.videoplayer.data.model.MediaKind.EPISODE) ||
+            (keepPersonal && (old.favorite || old.progress.started || old.progress.watched))) {
+            result += old
+        }
+    }
+    result += fresh.values
+    return result.sortedByDescending { it.addedAt }
 }

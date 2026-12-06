@@ -54,9 +54,9 @@ class JellyfinScanInstrumentedTest {
         Log.i(TAG, "scan=$n items=${mine.size} posters=${mine.count { it.posterPath != null }} " +
             "cards=${mine.mapNotNull { it.collectionKey }.distinct().size}")
         assertTrue("scan should find items", n > 0)
-        assertEquals("scan count and library must agree", n, mine.size)
+        assertEquals("movie scan count", n, mine.count { it.kind == com.therealityteam.videoplayer.data.model.MediaKind.MOVIE })
         assertTrue("all MATCHED", mine.all { it.scrapeStatus == ScrapeStatus.MATCHED })
-        assertTrue("posters cached", mine.count { it.posterPath != null } >= mine.size / 2)
+        assertTrue("server artwork references available", mine.count { it.posterPath != null } >= mine.size / 2)
         assertTrue("token stored on the source for playback",
             !sources.get(config.id)?.token.isNullOrBlank())
     }

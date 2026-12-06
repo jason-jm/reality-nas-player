@@ -376,6 +376,7 @@ fun DetailActionRow(
     value: String? = null,
     selected: Boolean? = null,
     iconTint: Color? = null,
+    leading: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val press = if (selected != null) {
@@ -409,7 +410,7 @@ fun DetailActionRow(
             .then(press)
             .controllerHapticFeedback(interactionSource = interaction),
         supportingContent = description?.let { { Text(it) } },
-        leadingContent = icon?.let { { RowIcon(it, iconTint) } },
+        leadingContent = leading ?: icon?.let { { RowIcon(it, iconTint) } },
         trailingContent = if (value == null && trailingGlyph == null) null else {
             {
                 Row(

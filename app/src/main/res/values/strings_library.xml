@@ -96,4 +96,11 @@
     <string name="lib_history_this_week">Earlier this week</string>
     <string name="lib_history_this_month">Earlier this month</string>
     <string name="lib_history_earlier">Before that</string>
+    <string name="catalog_search_on">Search on %1$s</string>
+    <string name="catalog_series_on">Browse series on %1$s</string>
+    <string name="catalog_episode_filter">Episodes</string>
+    <string name="emby_direct">Browse libraries</string>
+    <string name="emby_connect">Connect and browse</string>
+    <string name="emby_include">Include in poster wall</string>
+    <string name="emby_mode_hint">Turn on to scan this server. Turn off to browse its libraries in their original order.</string>
 </resources>

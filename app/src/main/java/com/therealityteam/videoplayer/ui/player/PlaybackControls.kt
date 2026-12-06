@@ -5,9 +5,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.layout.Layout
 import com.pico.spatial.ui.design.RemovableChip
 import com.pico.spatial.ui.design.ToggleableChip
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -73,6 +70,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -91,6 +89,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
@@ -124,10 +123,8 @@ import com.pico.spatial.ui.design.windows.popup.VerticalPlacement
 import com.pico.spatial.ui.design.windows.rememberSpatialPopupPositionProvider
 import com.pico.spatial.ui.foundation.haptic.controllerHapticFeedback
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
-import com.pico.spatial.ui.foundation.tooltip
 import com.pico.spatial.ui.foundation.vibrant.Vibrant
 import com.pico.spatial.ui.foundation.vibrant.withVibrant
-import com.pico.spatial.ui.graphics.TooltipDirection
 import com.therealityteam.videoplayer.R
 import com.therealityteam.videoplayer.data.model.MediaItem
 import com.therealityteam.videoplayer.data.model.ProjectionMode
@@ -162,12 +159,11 @@ import com.therealityteam.videoplayer.ui.library.label
 import kotlin.math.roundToInt
 
 /**
- * Floating capsule playback bar — built entirely from PICO Spatial UI (IconButton / ToggleIconButton
- * / Slider / Menu) on the window's system Toolbar, Vibrant on.
+ * Floating playback controls with a full-width timeline and PICO Spatial UI transport buttons.
  *
  * Row 1: the title and the episode … position / length. Row 2: the seek bar, with the chapters and an
  * A–B loop marked on it. Row 3: back | prev · −15s · play/pause · +15s · next … | 字幕轨道 · 字幕设置 ·
- * 音轨 · 音频设置 · 播放列表 · 播放 · 显示 · 更多. Every button names itself in a tooltip; a menu's
+ * 音轨 · 音频设置 · 播放列表 · 播放 · 显示 · 更多. Buttons share a hint in the title row; a menu's
  * button is lit while its panel is open and carries a dot while that panel holds something other than
  * its default — a delay, a boost, a loop, a timer — so the bar says what is set without opening it.
  */
@@ -224,45 +220,42 @@ fun PlaybackControls(
     val hasNext = PlaylistNav.hasNext(loopMode, playingIndex, queue.size)
     val density = LocalDensity.current
 
-    var seeking by remember { mutableStateOf<Float?>(null) }
-    val fraction = seeking ?: if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val shownPosition = (fraction * duration).toLong()
-    // 拖动预览: each point of a drag goes to the engine as it comes — the picture follows the hand —
-    // and the release lands on the last one.
-    val onScrub: (Float) -> Unit = { f ->
-        seeking = f
-        vm.scrubTo((f * duration).toLong())
+    val mediaId = current?.id
+    val scrub = remember(vm, mediaId) { TimelineScrub() }
+    val preview = scrub.point
+    val shownDuration = preview?.durationMs ?: duration.coerceAtLeast(0)
+    val shownPosition = preview?.positionMs ?: position.coerceIn(0, shownDuration)
+    val onScrub: (Float, Boolean) -> Unit = { fraction, dragging ->
+        if (mediaId != null && vm.current.value?.id == mediaId) {
+            val target = scrub.move(fraction, duration)
+            if (dragging && target != null) vm.scrubTo(target)
+        }
     }
     val onScrubEnd: () -> Unit = {
-        seeking?.let { vm.endScrub((it * duration).toLong()) }
-        seeking = null
+        val target = scrub.finish()
+        if (target != null && vm.current.value?.id == mediaId) vm.endScrub(target)
     }
-    // The bar stays up while a drag is held, however long the hand rests on one frame.
-    val scrubbing = seeking != null
-    DisposableEffect(scrubbing) {
+    val scrubbing = preview != null
+    DisposableEffect(vm, scrubbing) {
         if (scrubbing) vm.holdControls(true)
         onDispose { if (scrubbing) vm.holdControls(false) }
     }
-    // A bar that goes mid-drag (the window closing under the hand) lets go where the drag was: the
-    // engine must not be left holding the film in its scrubbing mode.
-    val dragAt by rememberUpdatedState(seeking?.let { (it * duration).toLong() })
-    DisposableEffect(Unit) { onDispose { dragAt?.let { vm.endScrub(it) } } }
-    // Automation (`-e aura.scrub 0.2,0.5,0.8`): drag the seek bar through those points as a hand would
-    // — the slider's own callbacks, so the picture follows and the tip rides along — holding the last
-    // for a few seconds before letting go, for screenshots. The slider is a spatial control `input`
-    // cannot reach.
+    DisposableEffect(scrub) { onDispose { onScrubEnd() } }
+
     val scrubRequest by DeepLink.scrubRequest.collectAsState()
-    LaunchedEffect(scrubRequest, duration > 0) {
+    LaunchedEffect(scrubRequest, mediaId, duration > 0 || scrubbing) {
         val spec = scrubRequest ?: return@LaunchedEffect
-        if (duration <= 0) return@LaunchedEffect
-        val points = spec.split(',').mapNotNull { it.trim().toFloatOrNull()?.coerceIn(0f, 1f) }
-        points.forEachIndexed { i, f ->
-            onScrub(f)
-            kotlinx.coroutines.delay(if (i == points.lastIndex) SCRUB_HOOK_HOLD_MS else SCRUB_HOOK_STEP_MS)
+        if (mediaId == null || shownDuration <= 0) return@LaunchedEffect
+        val points = spec.split(',').mapNotNull { it.trim().toFloatOrNull() }
+        try {
+            points.forEachIndexed { i, f ->
+                onScrub(f, true)
+                kotlinx.coroutines.delay(if (i == points.lastIndex) SCRUB_HOOK_HOLD_MS else SCRUB_HOOK_STEP_MS)
+            }
+        } finally {
+            onScrubEnd()
+            if (DeepLink.scrubRequest.value == spec) DeepLink.scrubRequest.value = null
         }
-        onScrubEnd()
-        // Consumed only now: clearing it re-keys this effect, which would cut the drag short.
-        DeepLink.scrubRequest.value = null
     }
 
     // No background here — the Toolbar container provides the glass panel. A press or release
@@ -276,7 +269,8 @@ fun PlaybackControls(
     // chapter ticks and fine scrubbing both need it), then the transport at the start and the menus
     // at the end. Its measured height tells the window how much of its bottom the bar covers.
     val geometry = remember { BarGeometry() }
-    CompositionLocalProvider(LocalBarGeometry provides geometry) {
+    val hints = rememberPlaybackHintState(current?.id, openBarMenu.value, scrubbing)
+    CompositionLocalProvider(LocalBarGeometry provides geometry, LocalPlaybackHint provides hints) {
         Column(
             modifier = modifier
                 .onSizeChanged { onHeightChanged(with(density) { it.height.toDp() }) }
@@ -304,25 +298,22 @@ fun PlaybackControls(
             // What is playing and where in it: the title and the episode at the start, the time at the end.
             // The bar is the one piece of the player in front of the picture, so it carries the name.
             val playing = current
-            // While the seek bar is dragged the row gives way to the tip riding over the thumb: where
-            // the drag is, in time and chapter, read where the eye already is.
-            val titleAlpha by animateFloatAsState(if (scrubbing) 0f else 1f, tween(150), label = "barTitle")
-            Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).alpha(titleAlpha),
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    val hint by key(hints) { hints.text.collectAsState() }
                     Text(
-                        text = playing?.title?.ifBlank { playing.fileName }.orEmpty(),
+                        text = hint ?: playing?.title?.ifBlank { playing.fileName }.orEmpty(),
                         style = PicoTheme.typography.titleSmall,
                         color = PicoTheme.colorScheme.labelPrimary,
-                        maxLines = 1,
+                        maxLines = if (hint == null) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     val told by vm.told.collectAsState()
                     val run by vm.numberedRun.collectAsState()
-                    playing?.let { barSubtitle(LocalContext.current, it, told[it.id]?.name, run) }?.let {
+                    playing?.takeIf { hint == null }?.let { barSubtitle(LocalContext.current, it, told[it.id]?.name, run) }?.let {
                         Text(
                             text = it,
                             style = PicoTheme.typography.bodySmall,
@@ -340,12 +331,12 @@ fun PlaybackControls(
                 val speed by vm.speed.collectAsState()
                 val timeTap = remember { MutableInteractionSource() }
                 Text(
-                    text = barTimeText(LocalContext.current, barTime, shownPosition, duration, speed),
+                    text = barTimeText(LocalContext.current, barTime, shownPosition, shownDuration, speed),
                     style = PicoTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = PicoTheme.colorScheme.labelSecondary,
                     modifier = Modifier
                         .padding(start = 10.dp)
-                        .tooltip(text = stringResource(R.string.pc_time_toggle), direction = TooltipDirection.Top)
+                        .playbackHint(stringResource(R.string.pc_time_toggle))
                         .clip(RoundedCornerShape(8.dp))
                         .spatialHoverEffect()
                         .clickable(interactionSource = timeTap, indication = LocalIndication.current, role = Role.Button) { vm.cycleBarTime() }
@@ -353,32 +344,22 @@ fun PlaybackControls(
                         .padding(horizontal = 6.dp, vertical = 3.dp),
                 )
             }
-            seeking?.let { f -> ScrubTip(f, duration, chapters, Modifier.matchParentSize()) }
-            }
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = SEEK_SIDE_PAD)) {
-                val seekName = stringResource(R.string.pc_seek_bar)
-                Slider(
-                    value = fraction,
-                    onValueChange = onScrub,
-                    onValueChangeFinished = onScrubEnd,
-                    valueRange = 0f..1f,
-                    // Nothing to seek in until the length is known: a drag while loading went to 0.
-                    enabled = duration > 0,
-                    // Named, and where it stands said in time: read off the headset it was a nameless seek bar
-                    // at "13 %" beneath a box with no part in it. One node now, with the slider's own range and
-                    // its set-a-position action carried over.
-                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
-                        contentDescription = seekName
-                        stateDescription = "${formatTime(shownPosition)} / ${formatTime(duration)}"
-                        progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
-                        if (duration > 0) {
-                            setProgress { to -> onScrub(to.coerceIn(0f, 1f)); onScrubEnd(); true }
-                        } else {
-                            disabled()
-                        }
-                    },
-                )
-                if (duration > 0) SeekMarks(chapters, markA, markB, duration, Modifier.matchParentSize(), bookmarks = bookmarkMarks.map { it.positionMs })
+            key(scrub) {
+                PlaybackTimeline(
+                    positionMs = shownPosition,
+                    durationMs = shownDuration,
+                    scrubbing = scrubbing,
+                    onPreview = onScrub,
+                    onFinish = onScrubEnd,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = SEEK_SIDE_PAD),
+                ) {
+                    if (shownDuration > 0) {
+                        SeekMarks(
+                            chapters, markA, markB, shownDuration, Modifier.matchParentSize(),
+                            bookmarks = bookmarkMarks.map { it.positionMs },
+                        )
+                    }
+                }
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -467,14 +448,13 @@ private val BAR_GLYPH = 22.dp
 /**
  * A bar button: PICO's background-less icon button, as the Toolbar sample builds them. The Toolbar
  * is light system glass, so the glyph is the scheme's primary label (dark), and a disabled one fades
- * by the system's own disabled treatment. Its name shows above it on hover — the bar hugs the
- * window's bottom, so the tooltip opens upwards.
+ * by the system's own disabled treatment. The shared title row can show the button's name.
  */
 @Composable
 private fun BarButton(resId: Int, desc: String, onClick: () -> Unit, enabled: Boolean = true) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.tooltip(text = desc, direction = TooltipDirection.Top),
+        modifier = Modifier.playbackHint(desc, enabled),
         enabled = enabled,
         size = IconButtonDefaults.Regular,
         colors = IconButtonDefaults.iconButtonColors(
@@ -492,7 +472,7 @@ private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
     val desc = stringResource(if (isPlaying) R.string.pc_pause else R.string.pc_play)
     IconButton(
         onClick = onClick,
-        modifier = Modifier.tooltip(text = desc, direction = TooltipDirection.Top),
+        modifier = Modifier.playbackHint(desc),
         size = IconButtonDefaults.Max,
     ) {
         Icon(
@@ -527,7 +507,7 @@ private fun BarMenuButton(
         ToggleIconButton(
             checked = open,
             onCheckedChange = onOpenChange,
-            modifier = Modifier.tooltip(text = desc, direction = TooltipDirection.Top),
+            modifier = Modifier.playbackHint(desc, enabled),
             enabled = enabled,
             size = ToggleIconButtonDefaults.Regular,
             colors = ToggleIconButtonDefaults.toggleIconButtonColors(
@@ -548,72 +528,12 @@ private fun BarMenuButton(
     }
 }
 
-/**
- * The Regular slider (SliderDefaults.Regular: a 32dp thumb area, a 24dp track) — its thumb travels
- * between insets of half the thumb area, so a mark at fraction f sits at 16dp + f · (width − 32dp).
- */
-private val SEEK_INSET = 16.dp
-
 /** The seek bar's own inset inside the bar: the slider sits in a Box padded this much at each side. */
 private val SEEK_SIDE_PAD = 6.dp
 
 /** `aura.scrub`: how long each point of the drag is passed through, and how long the last is held. */
 private const val SCRUB_HOOK_STEP_MS = 900L
 private const val SCRUB_HOOK_HOLD_MS = 6_000L
-
-/**
- * 拖动预览's tip: while the seek bar is dragged, where the thumb is — the time, and the chapter when
- * the file has marks — on a dark capsule riding over the thumb in the title row's place. The picture
- * itself shows the frame there (the engine follows the drag). Kept inside the bar's ends.
- */
-@Composable
-private fun ScrubTip(fraction: Float, durationMs: Long, chapters: List<Chapter>, modifier: Modifier) {
-    val ms = (fraction * durationMs).toLong()
-    val at = chapters.indexAt(ms)
-    val chapter = if (chapters.size > 1) chapters.getOrNull(at) else null
-    val chapterName = chapter?.let { c -> c.title.ifBlank { stringResource(R.string.pc_chapter_n, at + 1) } }
-    val light = PicoTheme.colorScheme.labelPrimaryLight
-    Layout(
-        modifier = modifier,
-        content = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    // design-style: design-surface scrub-tip — the one dark capsule on the light bar
-                    .background(PicoTheme.colorScheme.fillPrimary)
-                    .padding(horizontal = 14.dp, vertical = 5.dp),
-            ) {
-                Text(
-                    text = formatTime(ms),
-                    style = PicoTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                    color = light,
-                    maxLines = 1,
-                )
-                if (chapterName != null) {
-                    Text(
-                        text = chapterName,
-                        style = PicoTheme.typography.bodySmall,
-                        color = light.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 240.dp),
-                    )
-                }
-            }
-        },
-    ) { measurables, constraints ->
-        val tip = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            // Over the thumb: the slider's travel runs SEEK_SIDE_PAD + SEEK_INSET in from each end.
-            val inset = (SEEK_SIDE_PAD + SEEK_INSET).toPx()
-            val centre = inset + (constraints.maxWidth - 2 * inset) * fraction.coerceIn(0f, 1f)
-            val x = (centre - tip.width / 2f).roundToInt().coerceIn(0, (constraints.maxWidth - tip.width).coerceAtLeast(0))
-            tip.place(x, constraints.maxHeight - tip.height)
-        }
-    }
-}
 
 internal val PLAYBACK_CONTROLS_WIDTH = 1000.dp
 
@@ -641,10 +561,14 @@ private fun SeekMarks(
     val tick = PicoTheme.colorScheme.labelSecondary
     val loop = PicoTheme.colorScheme.interaction
     val dot = PicoTheme.colorScheme.labelPrimary
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(modifier = modifier) {
         val inset = SEEK_INSET.toPx()
         val span = size.width - 2 * inset
-        fun x(ms: Long) = inset + span * (ms.toFloat() / durationMs).coerceIn(0f, 1f)
+        fun x(ms: Long): Float {
+            val fraction = (ms.toDouble() / durationMs).toFloat().coerceIn(0f, 1f)
+            return inset + span * (if (rtl) 1f - fraction else fraction)
+        }
         fun mark(ms: Long, color: Color, w: Float, h: Float) = drawRoundRect(
             color = color,
             topLeft = Offset(x(ms) - w / 2, (size.height - h) / 2),
@@ -785,13 +709,15 @@ private fun OpenOnRequest(name: String, open: () -> Unit) {
  */
 @Composable
 private fun Panel(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val hints = LocalPlaybackHint.current
     Menu(
         onDismissRequest = onDismiss,
         positionProvider = barMenuPosition(),
         modifier = Modifier.fillMaxWidth(),
         padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalPlaybackHint provides hints) { content() }
+    }
 }
 
 /** A panel's headings, all one role: the label scale in the secondary label colour. */
@@ -871,6 +797,7 @@ private val LIST_MAX_HEIGHT = 520.dp
 
 @Composable
 private fun ListPanel(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val hints = LocalPlaybackHint.current
     SpatialPopup(
         onDismissRequest = onDismiss,
         modifier = Modifier.width(LIST_PANEL_WIDTH),
@@ -885,7 +812,9 @@ private fun ListPanel(onDismiss: () -> Unit, content: @Composable ColumnScope.()
         defaultMinWidth = Dp.Unspecified,
         defaultMinHeight = Dp.Unspecified,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), content = content)
+        CompositionLocalProvider(LocalPlaybackHint provides hints) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), content = content)
+        }
     }
 }
 
@@ -1385,7 +1314,7 @@ private fun ResetButton(label: String, onClick: () -> Unit, modifier: Modifier =
     val desc = stringResource(R.string.pc_reset, label)
     IconButton(
         onClick = onClick,
-        modifier = modifier.tooltip(text = desc, direction = TooltipDirection.Top),
+        modifier = modifier.playbackHint(desc),
         size = IconButtonDefaults.Min,
         colors = IconButtonDefaults.iconButtonColors(
             containerColor = Color.Transparent,
@@ -1482,7 +1411,7 @@ private fun AdjustWideCard(
 private fun RowScope.ActionButton(icon: Int, label: String, onClick: () -> Unit, enabled: Boolean = true, hint: String? = null) {
     Button(
         onClick = onClick,
-        modifier = Modifier.weight(1f).let { m -> hint?.let { m.tooltip(text = it, direction = TooltipDirection.Top) } ?: m },
+        modifier = Modifier.weight(1f).let { m -> hint?.let { m.playbackHint(it, enabled) } ?: m },
         enabled = enabled,
         size = ButtonDefaults.Regular,
         colors = secondaryButtonColors(),
@@ -1994,7 +1923,7 @@ private fun EnvironmentPage(
     Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(
             onClick = { if (choosingSeat) choosingSeat = false else onBack() },
-            modifier = Modifier.tooltip(text = back, direction = TooltipDirection.Top),
+            modifier = Modifier.playbackHint(back),
             size = IconButtonDefaults.Small,
             colors = IconButtonDefaults.iconButtonColors(
                 containerColor = Color.Transparent,
@@ -2068,7 +1997,7 @@ private fun EnvironmentPage(
                     SegmentItem(
                         selected = screenPlay,
                         onClick = { onScreenPlay(true) },
-                        modifier = Modifier.tooltip(text = stringResource(R.string.pc_env_screen_hint), direction = TooltipDirection.Top),
+                        modifier = Modifier.playbackHint(stringResource(R.string.pc_env_screen_hint)),
                         title = { Text(stringResource(R.string.cinema_screen)) },
                     )
                     SegmentItem(
@@ -2135,7 +2064,7 @@ private fun SettingChip(
         label = { Text(stringResource(label), maxLines = 1) },
         isToggleOn = on,
         onClick = { onChange(!on) },
-        modifier = Modifier.tooltip(text = stringResource(hint), direction = TooltipDirection.Top),
+        modifier = Modifier.playbackHint(stringResource(hint), enabled),
         leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
         enabled = enabled,
         chipSize = ChipsDefaults.Regular,
@@ -2466,7 +2395,7 @@ private fun TileGlyphText(text: String, family: FontFamily) {
 /**
  * A colour swatch — the colour is its own glyph, on a disc of the tiles' fill so white still has an
  * edge on light glass; the chosen one sits on the lit fill with a check. A 40dp target, named in a
- * tooltip. Custom because no built-in is a round colour button; it follows the custom-component
+ * playback hint. Custom because no built-in is a round colour button; it follows the custom-component
  * contract (clip → background → spatialHoverEffect → selectable(LocalIndication) →
  * controllerHapticFeedback, one interactionSource).
  */
@@ -2485,7 +2414,7 @@ private fun ColorSwatch(
         modifier = Modifier
             .size(40.dp)
             .then(modifier)
-            .tooltip(text = label, direction = TooltipDirection.Top)
+            .playbackHint(label, enabled)
             .clip(CircleShape)
             .background(ring)
             .spatialHoverEffect()
@@ -3203,12 +3132,12 @@ private fun BookmarkSection(vm: PlaybackViewModel) {
     }
 }
 
-/** 上一章 / 下一章 at the end of the chapter heading: the light icon button, named in a tooltip. */
+/** 上一章 / 下一章 at the end of the chapter heading, with the same hints as other transport controls. */
 @Composable
 private fun ChapterStepButton(resId: Int, desc: String, enabled: Boolean, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.tooltip(text = desc, direction = TooltipDirection.Top),
+        modifier = Modifier.playbackHint(desc, enabled),
         enabled = enabled,
         size = IconButtonDefaults.Small,
         colors = IconButtonDefaults.iconButtonColors(
@@ -3238,7 +3167,7 @@ private fun barTimeText(ctx: android.content.Context, mode: String, position: Lo
     }
 }
 
-private fun formatTime(ms: Long): String {
+internal fun formatTime(ms: Long): String {
     if (ms <= 0) return "00:00"
     val total = ms / 1000
     val h = total / 3600

@@ -138,11 +138,16 @@ class SourceSidecarReader(private val sources: SourceRepository) : SidecarReader
 
     private fun open(host: String, share: String, username: String?, password: String?): Share {
         val client = SMBClient()
-        val connection = client.connectTo(host)
-        val auth = if (username.isNullOrEmpty()) AuthenticationContext.anonymous()
-        else AuthenticationContext(username, (password ?: "").toCharArray(), null)
-        val session = connection.authenticate(auth)
-        return Share(client, connection, session.connectShare(share) as DiskShare)
+        try {
+            val connection = client.connectTo(host)
+            val auth = if (username.isNullOrEmpty()) AuthenticationContext.anonymous()
+            else AuthenticationContext(username, (password ?: "").toCharArray(), null)
+            val session = connection.openSmbSession(auth)
+            return Share(client, connection, session.connectShare(share) as DiskShare)
+        } catch (e: Exception) {
+            runCatching { client.close() }
+            throw e
+        }
     }
 
     /** Closes every connection a pass opened. */

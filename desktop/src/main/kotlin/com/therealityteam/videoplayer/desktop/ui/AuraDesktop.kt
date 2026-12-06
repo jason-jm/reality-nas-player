@@ -86,12 +86,15 @@ fun AuraDesktop(
         searchable.size == groups.size -> searchable
         else -> groups
     }
+    val personal by lib.directPersonalCards.collectAsState()
+    val personalWall = remember(wallGroups, personal) { if (personal.isEmpty()) wallGroups else wallGroups + personal }
+    fun shelf(section: LibSection) = if (section == LibSection.HISTORY || section == LibSection.FAVORITES) personalWall else wallGroups
     val sort = LibSort.entries.firstOrNull { it.name == settings.librarySort } ?: LibSort.RECENT
-    val shown = remember(wallGroups, state.section, state.query, sort, settings.showAdult) {
-        LibraryGrouping.filter(wallGroups, state.section, state.query, sort, settings.showAdult)
+    val shown = remember(wallGroups, personalWall, state.section, state.query, sort, settings.showAdult) {
+        LibraryGrouping.filter(shelf(state.section), state.section, state.query, sort, settings.showAdult)
     }
-    val counts = remember(wallGroups, settings.showAdult) {
-        LibSection.entries.associateWith { LibraryGrouping.filter(wallGroups, it, "", LibSort.RECENT, settings.showAdult).size }
+    val counts = remember(wallGroups, personalWall, settings.showAdult) {
+        LibSection.entries.associateWith { LibraryGrouping.filter(shelf(it), it, "", LibSort.RECENT, settings.showAdult).size }
     }
     val s = LocalStrings.current
 
@@ -121,9 +124,10 @@ fun AuraDesktop(
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (val page = state.page) {
+                        is Page.Server -> com.therealityteam.videoplayer.desktop.ui.library.ServerPage(state, page)
                         Page.Wall -> WallPage(
                             state = state,
-                            all = wallGroups,
+                            all = personalWall,
                             shown = shown,
                             live = live,
                             libraryEmpty = items.isEmpty() && live,
@@ -133,7 +137,7 @@ fun AuraDesktop(
                             onAddFolder = onAddFolder,
                         )
                         is Page.Detail -> {
-                            val g = wallGroups.firstOrNull { it.key == page.key }
+                            val g = personalWall.firstOrNull { it.key == page.key }
                             if (g != null) DetailPage(state, g) else pages(page)
                         }
                         else -> pages(page)

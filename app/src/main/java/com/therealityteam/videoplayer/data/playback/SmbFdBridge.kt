@@ -1,5 +1,6 @@
 package com.therealityteam.videoplayer.data.playback
 
+import com.therealityteam.videoplayer.data.source.openSmbSession
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
@@ -39,7 +40,7 @@ class SmbFdBridge(private val context: Context) {
             val connection = client.connect(loc.host)
             val auth = if (username.isNullOrEmpty()) AuthenticationContext.anonymous()
             else AuthenticationContext(username, (password ?: "").toCharArray(), null)
-            val session = connection.authenticate(auth)
+            val session = connection.openSmbSession(auth)
             val disk = session.connectShare(loc.share) as DiskShare
             val size = disk.getFileInformation(loc.path).standardInformation.endOfFile
             val file = disk.openFile(

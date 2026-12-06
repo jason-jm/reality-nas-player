@@ -23,6 +23,15 @@ class LaunchActivity : SpatialLaunchActivity() {
         // 打开方式: a video handed over by another app (ACTION_VIEW with a file:// or content:// uri).
         if (intent?.action == Intent.ACTION_VIEW) {
             intent.data?.let { uri ->
+                if (uri.scheme == "content" && intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0) {
+                    try {
+                        SharedVideoAccess.hold(this, uri)
+                    } catch (e: SecurityException) {
+                        android.util.Log.w("AuraLink", "Sender could not delegate the file read grant")
+                    } catch (e: IllegalStateException) {
+                        android.util.Log.w("AuraLink", "Playback grant service could not start from this activity")
+                    }
+                }
                 DeepLink.playUriDisplayName.value = displayNameOf(uri)
                 DeepLink.playUriRequest.value = uri.toString()
             }

@@ -88,4 +88,11 @@
     <string name="lib_history_this_week">Awal minggu ini</string>
     <string name="lib_history_this_month">Awal bulan ini</string>
     <string name="lib_history_earlier">Sebelum itu</string>
+    <string name="catalog_search_on">Cari di %1$s</string>
+    <string name="catalog_series_on">Layari siri di %1$s</string>
+    <string name="catalog_episode_filter">Episod</string>
+    <string name="emby_direct">Layari pustaka</string>
+    <string name="emby_connect">Sambung dan layari</string>
+    <string name="emby_include">Sertakan pada dinding poster</string>
+    <string name="emby_mode_hint">Hidupkan untuk mengimbas pelayan ini. Matikan untuk melihat pustaka mengikut susunan asal pelayan.</string>
 </resources>

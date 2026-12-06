@@ -39,6 +39,8 @@ object Images {
     @Volatile
     var artwork: ArtworkCache? = null
 
+    var serverSources: com.therealityteam.videoplayer.data.repository.SourceRepository? = null
+
     fun cached(path: String, widthPx: Int): ImageBitmap? = synchronized(cache) { cache[key(path, bucket(widthPx))] }
 
     suspend fun load(path: String?, widthPx: Int): ImageBitmap? {
@@ -47,7 +49,12 @@ object Images {
         cached(path, widthPx)?.let { return it }
         return decoding.withPermit {
             cached(path, widthPx) ?: withContext(Dispatchers.IO) {
-                runCatching { decode(File(path), bucket) }.getOrNull()
+                val local = if (com.therealityteam.videoplayer.data.source.ServerArtwork.isReference(path)) {
+                    val cache = artwork ?: return@withContext null
+                    val sources = serverSources ?: return@withContext null
+                    com.therealityteam.videoplayer.data.source.ServerArtwork.resolve(path, cache, sources::get)
+                } else path
+                local?.let { runCatching { decode(File(it), bucket) }.getOrNull() }
             }?.also { put(key(path, bucket), it) }
         }
     }

@@ -67,7 +67,8 @@ val appModule = module {
     single { com.therealityteam.videoplayer.data.source.SmbSource() }
     single { com.therealityteam.videoplayer.data.source.SmbDiscovery() }
     single { com.therealityteam.videoplayer.data.source.JellyfinClient() }
-    single { com.therealityteam.videoplayer.data.source.JellyfinSource(get(), get()) }
+    single { com.therealityteam.videoplayer.data.source.JellyfinCatalog(get(), get(), get()) }
+    single { com.therealityteam.videoplayer.data.source.JellyfinSource(get()) }
     single { com.therealityteam.videoplayer.data.source.PlexClient() }
     single { com.therealityteam.videoplayer.data.source.PlexSource(get(), get()) }
     single { com.therealityteam.videoplayer.data.source.DlnaSource() }

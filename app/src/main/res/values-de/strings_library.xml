@@ -95,4 +95,11 @@
     <string name="lib_history_this_week">Früher in dieser Woche</string>
     <string name="lib_history_this_month">Früher in diesem Monat</string>
     <string name="lib_history_earlier">Davor</string>
+    <string name="catalog_search_on">Auf %1$s suchen</string>
+    <string name="catalog_series_on">Serien auf %1$s durchsuchen</string>
+    <string name="catalog_episode_filter">Folgen</string>
+    <string name="emby_direct">Bibliotheken durchsuchen</string>
+    <string name="emby_connect">Verbinden und öffnen</string>
+    <string name="emby_include">Zur Posterwand hinzufügen</string>
+    <string name="emby_mode_hint">Aktivieren, um den Server zu scannen. Bei deaktivierter Option gilt die Reihenfolge der Serverbibliotheken.</string>
 </resources>

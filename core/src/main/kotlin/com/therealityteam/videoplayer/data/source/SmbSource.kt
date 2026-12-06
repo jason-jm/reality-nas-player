@@ -98,9 +98,14 @@ class SmbSource : MediaSourceProvider {
 
     private fun openLane(config: MediaSourceConfig, loc: SmbLocation): Lane {
         val client = SMBClient()
-        val connection = client.connectTo(loc.host)
-        val session = connection.authenticate(authOf(config))
-        return Lane(client, connection, session.connectShare(loc.share) as DiskShare)
+        try {
+            val connection = client.connectTo(loc.host)
+            val session = connection.openSmbSession(authOf(config))
+            return Lane(client, connection, session.connectShare(loc.share) as DiskShare)
+        } catch (e: Exception) {
+            runCatching { client.close() }
+            throw e
+        }
     }
 
     private fun isVideo(name: String) = name.substringAfterLast('.', "").lowercase() in VIDEO_EXTENSIONS
@@ -126,7 +131,7 @@ class SmbSource : MediaSourceProvider {
         withContext(Dispatchers.IO) {
             SMBClient().use { client ->
                 client.connectTo(host).use { connection ->
-                    val session = connection.authenticate(authOf(username, password))
+                    val session = connection.openSmbSession(authOf(username, password))
                     val server = ServerService(SMBTransportFactories.SRVSVC.getTransport(session))
                     server.getShares1()
                         .filter { (it.type and 0x0FFFFFFF) == STYPE_DISKTREE && !it.netName.endsWith("$") }
@@ -152,7 +157,7 @@ class SmbSource : MediaSourceProvider {
         val dir = path.trim('/').replace('/', '\\')
         SMBClient().use { client ->
             client.connectTo(host).use { connection ->
-                val session = connection.authenticate(authOf(username, password))
+                val session = connection.openSmbSession(authOf(username, password))
                 (session.connectShare(share) as DiskShare).use { disk ->
                     disk.list(dir).mapNotNull { e ->
                         val name = e.fileName
@@ -179,7 +184,7 @@ class SmbSource : MediaSourceProvider {
         val dir = path.trim('/').replace('/', '\\')
         SMBClient().use { client ->
             client.connectTo(host).use { connection ->
-                val session = connection.authenticate(authOf(username, password))
+                val session = connection.openSmbSession(authOf(username, password))
                 (session.connectShare(share) as DiskShare).use { disk ->
                     disk.list(dir).mapNotNull { e ->
                         val name = e.fileName

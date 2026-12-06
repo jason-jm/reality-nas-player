@@ -57,7 +57,9 @@ class AppGraph(val filesDir: File) {
 
     val smb = SmbSource()
     val smbDiscovery = SmbDiscovery()
-    val jellyfin = JellyfinSource(JellyfinClient(), artwork)
+    private val jellyfinClient = JellyfinClient()
+    val jellyfin = JellyfinSource(jellyfinClient)
+    val catalog = com.therealityteam.videoplayer.data.source.JellyfinCatalog(jellyfinClient, sources, media)
     val plex = PlexSource(PlexClient(), artwork)
     val scanner = SourceScanner(
         media, sources, scrape,

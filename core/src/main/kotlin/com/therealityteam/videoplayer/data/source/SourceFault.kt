@@ -55,6 +55,7 @@ class SourceException(val fault: SourceFault, message: String? = null, cause: Th
  */
 fun faultOf(e: Throwable): SourceFault {
     (e as? SourceException)?.let { return it.fault }
+    if (e is com.hierynomus.smbj.session.SMB2GuestSigningRequiredException || isMissingSmbSessionKey(e)) return SourceFault.AUTH
     val m = listOfNotNull(e.message, e.cause?.message, e.javaClass.simpleName).joinToString(" ")
     return when {
         m.contains("LOGON_FAILURE", true) || m.contains("ACCESS_DENIED", true) || m.startsWith("530") ||

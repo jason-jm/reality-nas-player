@@ -102,4 +102,11 @@
     <string name="lib_history_this_week">Esta semana</string>
     <string name="lib_history_this_month">Este mês</string>
     <string name="lib_history_earlier">Antes disso</string>
+    <string name="catalog_search_on">Pesquisar em %1$s</string>
+    <string name="catalog_series_on">Explorar séries em %1$s</string>
+    <string name="catalog_episode_filter">Episódios</string>
+    <string name="emby_direct">Explorar bibliotecas</string>
+    <string name="emby_connect">Ligar e explorar</string>
+    <string name="emby_include">Incluir no mural de cartazes</string>
+    <string name="emby_mode_hint">Ative para analisar o servidor. Desative para explorar as bibliotecas pela ordem definida no servidor.</string>
 </resources>

@@ -95,4 +95,11 @@
     <string name="lib_history_this_week">Tidigare i veckan</string>
     <string name="lib_history_this_month">Tidigare i månaden</string>
     <string name="lib_history_earlier">Dessförinnan</string>
+    <string name="catalog_search_on">Sök på %1$s</string>
+    <string name="catalog_series_on">Bläddra bland serier på %1$s</string>
+    <string name="catalog_episode_filter">Avsnitt</string>
+    <string name="emby_direct">Bläddra i biblioteken</string>
+    <string name="emby_connect">Anslut och bläddra</string>
+    <string name="emby_include">Lägg till på affischväggen</string>
+    <string name="emby_mode_hint">Slå på för att söka igenom servern. Slå av för att bläddra i biblioteken i serverns ordning.</string>
 </resources>

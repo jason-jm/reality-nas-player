@@ -45,8 +45,8 @@ object Http {
         (fetch(url, headers) as? HttpResult.Ok)?.body
 
     /** [get], but a rate limit throws instead of quietly looking like a miss. */
-    fun getOrThrow(url: String, headers: Map<String, String> = emptyMap()): String? =
-        when (val r = fetch(url, headers)) {
+    fun getOrThrow(url: String, headers: Map<String, String> = emptyMap(), beforeAttempt: () -> Unit = {}): String? =
+        when (val r = fetch(url, headers, beforeAttempt)) {
             is HttpResult.Ok -> r.body
             HttpResult.Missing -> null
             HttpResult.Transient -> throw TransientHttpException(url)
@@ -166,13 +166,13 @@ object Http {
     fun postJson(url: String, json: String, headers: Map<String, String> = emptyMap()): String? =
         (fetchOne(url, headers, json) as? HttpResult.Ok)?.body
 
-    fun fetch(url: String, headers: Map<String, String> = emptyMap()): HttpResult {
+    fun fetch(url: String, headers: Map<String, String> = emptyMap(), beforeAttempt: () -> Unit = {}): HttpResult {
         val host = hostOf(url)
-        val names = alternates[host] ?: return fetchOne(url, headers)
+        val names = alternates[host] ?: return fetchOne(url, headers, beforeAttempt = beforeAttempt)
         val first = answering[host] ?: names.first()
         var last: HttpResult = HttpResult.Transient
         for (name in listOf(first) + names.filter { it != first }) {
-            val r = fetchOne(url.replaceFirst("://$host", "://$name"), headers)
+            val r = fetchOne(url.replaceFirst("://$host", "://$name"), headers, beforeAttempt = beforeAttempt)
             if (r !is HttpResult.Transient) {
                 if (answering.put(host, name) != name && name != first) Log.i("AuraHttp", "$host answers as $name")
                 return r
@@ -182,7 +182,7 @@ object Http {
         return last
     }
 
-    private fun fetchOne(url: String, headers: Map<String, String>, json: String? = null): HttpResult {
+    private fun fetchOne(url: String, headers: Map<String, String>, json: String? = null, beforeAttempt: () -> Unit = {}): HttpResult {
         if (cooling(url)) return HttpResult.Transient
         // Offline: not asked, and not "missing" either — asked again once the user is back online.
         if (Offline.refuses(url)) return HttpResult.Transient
@@ -194,7 +194,7 @@ object Http {
         val r = try {
             // A host that answers at all connects well inside this; one that did not last time and still
             // does not is learned in a few seconds rather than two eight-second tries.
-            fetchInner(url, headers, json, if (probe != null) PROBE_CONNECT_TIMEOUT_MS else CONNECT_TIMEOUT_MS)
+            fetchInner(url, headers, json, if (probe != null) PROBE_CONNECT_TIMEOUT_MS else CONNECT_TIMEOUT_MS, beforeAttempt)
         } finally {
             probe?.let { probes.remove(host, it); it.countDown() }
         }
@@ -205,25 +205,25 @@ object Http {
         return r
     }
 
-    private fun fetchInner(url: String, headers: Map<String, String>, json: String? = null, connectTimeoutMs: Int = CONNECT_TIMEOUT_MS): HttpResult {
+    private fun fetchInner(url: String, headers: Map<String, String>, json: String?, connectTimeoutMs: Int, beforeAttempt: () -> Unit): HttpResult {
         var backoff = INITIAL_BACKOFF_MS
         repeat(MAX_ATTEMPTS) { attempt ->
+            beforeAttempt()
             var retryAfter: Long? = null
             var pooled = false
             val outcome = runCatching {
-                val conn = URL(url).openConnection() as HttpURLConnection
-                try {
-                    conn.requestMethod = if (json != null) "POST" else "GET"
-                    conn.connectTimeout = connectTimeoutMs
-                    conn.readTimeout = READ_TIMEOUT_MS
-                    conn.setRequestProperty("Accept", "application/json")
-                    conn.setRequestProperty("User-Agent", USER_AGENT)
-                    if (json != null) conn.setRequestProperty("Content-Type", "application/json")
-                    headers.forEach { (k, v) -> conn.setRequestProperty(k, v) } // a caller may override
-                    if (json != null) {
-                        conn.doOutput = true
-                        conn.outputStream.use { it.write(json.toByteArray()) }
+                val requestHeaders = mapOf("Accept" to "application/json", "User-Agent" to USER_AGENT) + headers
+                val conn = if (json == null) openGet(URL(url), requestHeaders, connectTimeoutMs, READ_TIMEOUT_MS)
+                    else (URL(url).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = connectTimeoutMs
+                        readTimeout = READ_TIMEOUT_MS
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json")
+                        requestHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
                     }
+                try {
+                    if (json != null) conn.outputStream.use { it.write(json.toByteArray()) }
                     when (val code = conn.responseCode) {
                         in 200..299 -> {
                             // Read to the end and leave the socket alone: a fully-consumed 2xx body
@@ -266,6 +266,7 @@ object Http {
             // waiting on: give up now and let the next pass re-queue the item, rather than parking
             // a worker for an hour on a Retry-After we did not choose.
             retryAfter?.let { if (it > RETRY_AFTER_CAP_MS) return HttpResult.Transient }
+            beforeAttempt()
             val nap = retryAfter ?: backoff
             HttpStats.recordBackoff(url, nap)
             Thread.sleep(nap)
@@ -292,23 +293,47 @@ object Http {
         return (date - nowMs).coerceAtLeast(0L)
     }
 
-    fun download(url: String, dest: File): Boolean {
+    fun download(url: String, dest: File, headers: Map<String, String> = emptyMap()): Boolean {
         if (Offline.refuses(url)) return false
         val started = System.nanoTime()
-        val ok = downloadInner(url, dest)
+        val ok = downloadInner(url, dest, headers)
         HttpStats.record(url, (System.nanoTime() - started) / 1_000_000, if (ok) dest.length() else 0L, ok)
         return ok
     }
 
-    private fun downloadInner(url: String, dest: File): Boolean {
+    /** Forward authenticated GETs across redirects only while they stay on the same origin. */
+    private fun openGet(initial: URL, headers: Map<String, String>, connectMs: Int, readMs: Int): HttpURLConnection {
+        val privateHeaders = headers.keys.any { it.equals("Authorization", true) || it.equals("X-Emby-Authorization", true) || it.equals("X-Plex-Token", true) }
+        var url = initial
+        var sendHeaders = headers.isNotEmpty()
+        repeat(6) {
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = connectMs
+                readTimeout = readMs
+                instanceFollowRedirects = !privateHeaders
+                if (sendHeaders) headers.forEach { (name, value) -> setRequestProperty(name, value) }
+            }
+            if (!privateHeaders) return conn
+            val next = try {
+                if (conn.responseCode !in setOf(301, 302, 303, 307, 308)) return conn
+                URL(url, conn.getHeaderField("Location") ?: throw IOException("Redirect without a location"))
+            } catch (e: IOException) { conn.disconnect(); throw e }
+            conn.disconnect()
+            if (next.protocol !in listOf("http", "https") || Offline.refuses(next.toString())) throw IOException("Unsupported redirect")
+            sendHeaders = sendHeaders && url.protocol == next.protocol && url.host.equals(next.host, true) &&
+                (if (url.port < 0) url.defaultPort else url.port) == (if (next.port < 0) next.defaultPort else next.port)
+            url = next
+        }
+        throw IOException("Too many redirects")
+    }
+
+    private fun downloadInner(url: String, dest: File, headers: Map<String, String>): Boolean {
         var backoff = INITIAL_BACKOFF_MS
         repeat(MAX_ATTEMPTS) { attempt ->
             var pooled = false
             val done = runCatching {
-                val conn = URL(url).openConnection() as HttpURLConnection
+                val conn = openGet(URL(url), headers, CONNECT_TIMEOUT_MS, DOWNLOAD_READ_TIMEOUT_MS)
                 try {
-                    conn.connectTimeout = CONNECT_TIMEOUT_MS
-                    conn.readTimeout = DOWNLOAD_READ_TIMEOUT_MS
                     val code = conn.responseCode
                     if (code !in 200..299) {
                         // Drain the error body, for the same reason fetchInner does: an artwork host

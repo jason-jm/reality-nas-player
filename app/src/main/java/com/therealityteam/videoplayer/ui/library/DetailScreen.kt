@@ -175,6 +175,7 @@ fun DetailScreen(
     onOpenFolder: ((MediaItem) -> Unit)? = null,
     /** A file's folder as 文件夹 names it — `video › Movie › 1917` — where it is on a known source. */
     folderLabel: (MediaItem) -> String? = { null },
+    browseServerSeries: Pair<String, () -> Unit>? = null,
 ) {
     val colors = PicoTheme.colorScheme
     val rep = group.representative
@@ -647,6 +648,12 @@ fun DetailScreen(
                 }
 
                 // ── Season / 特典 selector + episode list (shows), or a flat file list. ──
+                if (browseServerSeries != null) item(key = "__server_series") {
+                    com.therealityteam.videoplayer.ui.common.DetailActionRow(
+                        title = stringResource(R.string.catalog_series_on, browseServerSeries.first),
+                        onClick = browseServerSeries.second,
+                    )
+                }
                 when {
                     group.seasonal && sections.isNotEmpty() -> {
                         val shown = sectionIdx.coerceIn(0, sections.lastIndex)

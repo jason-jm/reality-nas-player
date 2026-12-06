@@ -95,4 +95,11 @@
     <string name="lib_history_this_week">Νωρίτερα αυτή την εβδομάδα</string>
     <string name="lib_history_this_month">Νωρίτερα αυτόν τον μήνα</string>
     <string name="lib_history_earlier">Παλαιότερα</string>
+    <string name="catalog_search_on">Αναζήτηση στο %1$s</string>
+    <string name="catalog_series_on">Περιήγηση στις σειρές του %1$s</string>
+    <string name="catalog_episode_filter">Επεισόδια</string>
+    <string name="emby_direct">Περιήγηση στις βιβλιοθήκες</string>
+    <string name="emby_connect">Σύνδεση και περιήγηση</string>
+    <string name="emby_include">Προσθήκη στον τοίχο αφισών</string>
+    <string name="emby_mode_hint">Ενεργοποιήστε για σάρωση του διακομιστή. Αν το απενεργοποιήσετε, οι βιβλιοθήκες εμφανίζονται με τη σειρά του διακομιστή.</string>
 </resources>

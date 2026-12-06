@@ -88,4 +88,11 @@
     <string name="lib_history_this_week">ก่อนหน้านี้ในสัปดาห์นี้</string>
     <string name="lib_history_this_month">ก่อนหน้านี้ในเดือนนี้</string>
     <string name="lib_history_earlier">ก่อนหน้านั้น</string>
+    <string name="catalog_search_on">ค้นหาใน %1$s</string>
+    <string name="catalog_series_on">ดูซีรีส์ใน %1$s</string>
+    <string name="catalog_episode_filter">ตอน</string>
+    <string name="emby_direct">เรียกดูคลังสื่อ</string>
+    <string name="emby_connect">เชื่อมต่อและเรียกดู</string>
+    <string name="emby_include">เพิ่มในหน้ารวมโปสเตอร์</string>
+    <string name="emby_mode_hint">เปิดเพื่อสแกนเซิร์ฟเวอร์นี้ ปิดเพื่อเรียกดูคลังสื่อตามลำดับที่จัดไว้บนเซิร์ฟเวอร์</string>
 </resources>

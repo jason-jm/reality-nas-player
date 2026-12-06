@@ -109,4 +109,11 @@
     <string name="lib_history_this_week">Ранее на этой неделе</string>
     <string name="lib_history_this_month">Ранее в этом месяце</string>
     <string name="lib_history_earlier">Ещё раньше</string>
+    <string name="catalog_search_on">Искать на сервере %1$s</string>
+    <string name="catalog_series_on">Сериалы на сервере %1$s</string>
+    <string name="catalog_episode_filter">Серии</string>
+    <string name="emby_direct">Открыть медиатеки</string>
+    <string name="emby_connect">Подключиться и открыть</string>
+    <string name="emby_include">Добавить на стену постеров</string>
+    <string name="emby_mode_hint">Включите, чтобы просканировать сервер. Выключите, чтобы просматривать медиатеки в порядке, заданном на сервере.</string>
 </resources>

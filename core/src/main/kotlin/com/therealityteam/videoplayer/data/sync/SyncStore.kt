@@ -1,5 +1,6 @@
 package com.therealityteam.videoplayer.data.sync
 
+import com.therealityteam.videoplayer.data.source.openSmbSession
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.msfscc.fileinformation.FileBasicInformation
@@ -116,7 +117,7 @@ class SmbSyncStore(
             client.connectTo(host).use { conn ->
                 val auth = if (username.isNullOrEmpty()) AuthenticationContext.anonymous()
                 else AuthenticationContext(username, (password ?: "").toCharArray(), null)
-                val session = conn.authenticate(auth)
+                val session = conn.openSmbSession(auth)
                 (session.connectShare(share) as DiskShare).use(block)
             }
         }

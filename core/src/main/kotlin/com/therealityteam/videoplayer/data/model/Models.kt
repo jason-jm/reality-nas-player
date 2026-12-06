@@ -70,7 +70,10 @@ data class MediaSourceConfig(
     val serverUserId: String? = null,
     val enabled: Boolean = true,
     val addedAt: Long = 0L,
-)
+    val includeInLibrary: Boolean = type != SourceType.EMBY,
+) {
+    val directEmby: Boolean get() = type == SourceType.EMBY && !includeInLibrary
+}
 
 /** Per-file playback resume + watched state. */
 data class PlaybackProgress(

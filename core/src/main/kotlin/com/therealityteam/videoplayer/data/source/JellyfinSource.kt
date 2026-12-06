@@ -4,16 +4,11 @@ import com.therealityteam.videoplayer.data.scrape.TmdbConfig
 import com.therealityteam.videoplayer.data.model.MediaItem
 import com.therealityteam.videoplayer.data.model.MediaKind
 import com.therealityteam.videoplayer.data.model.MediaSourceConfig
+import com.therealityteam.videoplayer.data.model.SourceType
+import com.therealityteam.videoplayer.data.repository.SourceRepository
 import com.therealityteam.videoplayer.data.model.Person
 import com.therealityteam.videoplayer.data.model.ScrapeStatus
-import com.therealityteam.videoplayer.data.scrape.ArtworkCache
 import com.therealityteam.videoplayer.data.playback.ProjectionDetector
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 
 /**
  * Turns a Jellyfin server's library into Aura library entries that arrive ALREADY MATCHED.
@@ -28,63 +23,27 @@ import kotlinx.coroutines.sync.withPermit
  * groups a show's episodes onto one card, and it is what keeps needsScrape's anime-looking-
  * filename fallback from ever re-routing a server-owned file through AniList.
  */
-class JellyfinSource(
-    private val client: JellyfinClient,
-    private val artwork: ArtworkCache,
-) {
+class JellyfinSource(private val client: JellyfinClient) {
 
     /** The scan result: the items, plus the fresh token playback will need and whom it signed in as. */
     data class Result(val items: List<MediaItem>, val token: String, val userId: String)
 
-    /**
-     * Authenticate, read every movie/episode, and cache artwork locally. Auth/host errors
-     * propagate so the sources UI can say what went wrong.
-     */
-    suspend fun listMatched(config: MediaSourceConfig): Result {
-        val session = client.authenticate(config.uri, config.username.orEmpty(), config.password.orEmpty())
+    suspend fun listMatched(config: MediaSourceConfig, sources: SourceRepository? = null, checkMode: () -> Unit = {}): Result {
+        checkMode()
+        val session = if (config.type == SourceType.JELLYFIN && sources != null) client.open(config, sources)
+            else client.authenticate(config.uri, config.username.orEmpty(), config.password.orEmpty())
         val now = System.currentTimeMillis()
-        val items = client.allItems(session)
-            .filter { it.type != JellyfinClient.ItemType.OTHER }
-            .mapIndexed { i, item -> toMediaItem(config, session, item, now, i) }
-        return Result(enrichArtwork(session, items), session.token, session.userId)
-    }
-
-    /** Download poster/backdrop/still for each item (bounded), extract the dominant color. */
-    private suspend fun enrichArtwork(
-        session: JellyfinClient.Session,
-        items: List<Pair<MediaItem, JellyfinClient.Item>>,
-    ): List<MediaItem> = coroutineScope {
-        val gate = Semaphore(ART_CONCURRENCY)
-        items.map { (media, jf) ->
-            async(Dispatchers.IO) {
-                gate.withPermit {
-                    // A show's card wears the SERIES poster; an episode's own image is its still.
-                    val posterUrl = when (jf.type) {
-                        JellyfinClient.ItemType.EPISODE ->
-                            JellyfinClient.seriesImageUrl(session, jf) ?: JellyfinClient.primaryImageUrl(session, jf)
-                        else -> JellyfinClient.primaryImageUrl(session, jf)
-                    }
-                    val stillUrl = if (jf.type == JellyfinClient.ItemType.EPISODE) {
-                        JellyfinClient.primaryImageUrl(session, jf)
-                    } else null
-                    val poster = posterUrl?.let { artwork.cache(it, media.id) }
-                    val backdrop = JellyfinClient.backdropImageUrl(session, jf)
-                        ?.let { artwork.cache(it, media.id + "_bd") }
-                    val still = stillUrl?.let { artwork.cache(it, "still_" + media.id) }
-                    media.copy(
-                        posterPath = poster,
-                        backdropPath = backdrop,
-                        stillPath = still,
-                        dominantColor = artwork.dominantColor(poster),
-                    )
-                }
+        repeat(2) {
+            val items = ArrayList<MediaItem>()
+            val complete = client.forEachOfType(session, JellyfinClient.ItemType.MOVIE, checkMode) { item ->
+                items += toMediaItem(config, session, item, now, items.size).first
             }
-        }.awaitAll()
+            if (complete) return Result(items, session.token, session.userId)
+        }
+        throw SourceException(SourceFault.SERVER, "Media server returned an inconsistent movie catalogue")
     }
 
     companion object {
-        private const val ART_CONCURRENCY = 6
-
         /**
          * The picture's flags: by the file's name, and — where the name says no packing — the server's
          * Video3DFormat for a 3D film (side by side, top and bottom; MVC's two coded views are one
@@ -103,7 +62,7 @@ class JellyfinSource(
         }
 
         /**
-         * The server item → a library entry, paired with its origin for the artwork pass.
+         * A playable server item and its library entry. Artwork stays a reference until displayed.
          * Pure — pinned by unit tests against the demo server's real responses.
          */
         fun toMediaItem(
@@ -146,6 +105,11 @@ class JellyfinSource(
                 video = flagsOf(fileName, item.video3dFormat),
                 scrapeStatus = ScrapeStatus.MATCHED,
                 ratingsVersion = Int.MAX_VALUE,
+                posterPath = if (isEpisode && item.seriesId != null && item.seriesPrimaryImageTag != null)
+                    ServerArtwork.reference(config.id, item.seriesId, "primary", item.seriesPrimaryImageTag)
+                else ServerArtwork.reference(config.id, item.id, "primary", item.primaryImageTag),
+                backdropPath = ServerArtwork.reference(config.id, item.id, "backdrop", item.backdropImageTag),
+                stillPath = if (isEpisode) ServerArtwork.reference(config.id, item.id, "primary", item.primaryImageTag) else null,
                 addedAt = now - index,
             )
             return media to item

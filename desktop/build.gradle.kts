@@ -87,7 +87,7 @@ dependencies {
 
     // What the shared engine needs (core/build.gradle.kts), plus what Android gives it for free.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
-    implementation("com.hierynomus:smbj:0.12.2")
+    implementation("com.hierynomus:smbj:0.14.0")
     implementation("com.rapid7.client:dcerpc:0.12.13")
     implementation("com.dgtlrepublic:anitomyJ:0.0.7")
     implementation("commons-net:commons-net:3.11.1") // FTP sources

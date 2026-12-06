@@ -32,12 +32,12 @@ class JellyfinInstrumentedTest {
     private val args get() = InstrumentationRegistry.getArguments()
 
     @Test
-    fun theLibraryArrivesMatchedWithPostersOnDisk() = runBlocking {
+    fun theLibraryArrivesMatchedAndLoadsTheRequestedPoster() = runBlocking {
         val server = args.getString("server")
         assumeTrue("pass -e server <url> to run this", server != null)
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
-        val source = JellyfinSource(JellyfinClient(), ArtworkCache(ctx))
+        val source = JellyfinSource(JellyfinClient())
         val config = MediaSourceConfig(
             id = "jf_test", type = SourceType.JELLYFIN, name = "test",
             uri = server!!, username = args.getString("user"), password = args.getString("pass"),
@@ -54,12 +54,14 @@ class JellyfinInstrumentedTest {
         assertTrue("expected a non-empty library", items.isNotEmpty())
         assertTrue("every item must arrive MATCHED — that is the whole point",
             items.all { it.scrapeStatus == ScrapeStatus.MATCHED })
-        // 海报要真的落在盘上，不是一个 URL 的许诺。
+        // Scanning records references; only a visible cover is materialized.
         val posters = items.mapNotNull { it.posterPath }
         assertTrue("most items should carry a poster (got ${posters.size}/${items.size})",
             posters.size >= items.size / 2)
-        assertTrue("poster files must exist and be non-empty",
-            posters.all { File(it).length() > 0 })
+        assertTrue(posters.all(com.therealityteam.videoplayer.data.source.ServerArtwork::isReference))
+        val saved = config.copy(token = result.token, serverUserId = result.userId)
+        val first = com.therealityteam.videoplayer.data.source.ServerArtwork.resolve(posters.first(), ArtworkCache(ctx)) { saved }
+        assertTrue(first != null && File(first).length() > 0)
         assertTrue("token must be returned for playback", result.token.isNotBlank())
         assertTrue("paths stay token-free", items.none { it.path.contains(result.token) })
     }

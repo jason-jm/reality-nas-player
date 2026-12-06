@@ -178,12 +178,15 @@ object LibraryGrouping {
             phases.append(name).append('=').append(now - tPrev).append("ms ")
             tPrev = now
         }
+        // The ID in /Videos/{id}/stream is a server record, not a release folder. Only actual
+        // file paths (including WebDAV) belong in the directory heuristics below.
+        val (streams, files) = items.partition(::isServerStream)
         // Identify "junk-dump" franchise folders — a game screen-recording (Remember11) etc. where
         // almost every file is unidentifiable: unmatched, OR a junk-named file ("08","Final") whose
         // match is a lone fuzzy hit (its collectionKey is shared by no sibling). Inside such a folder
         // even those stray matches fold into the single unidentified card instead of standing alone.
         val keyCountByRoot = HashMap<String, HashMap<String, Int>>()
-        items.forEach { i ->
+        files.forEach { i ->
             val root = FilenameParser.animeShowRoot(i.path) ?: return@forEach
             i.collectionKey?.let { keyCountByRoot.getOrPut(root) { HashMap() }.merge(it, 1, Int::plus) }
         }
@@ -200,7 +203,7 @@ object LibraryGrouping {
         // Department", "Dubai Car Crash") that no name pattern marks as extras. Without this they
         // each became their own card — 20 files, 16 cards for one film.
         val anchorByFolder = HashMap<String, String>()
-        items.groupBy { it.path.substringBeforeLast('/') }.forEach { (folder, group) ->
+        files.groupBy { it.path.substringBeforeLast('/') }.forEach { (folder, group) ->
             // A SHELF never anchors. `Documentary/PBS` holds 29 unrelated programmes, and since
             // their file names carry the broadcaster too — `[PBS.维多利亚女王的帝国].E01` — the
             // release-folder test below reads the shelf as their release and hands every one of
@@ -235,7 +238,7 @@ object LibraryGrouping {
         val subtreeTotal = HashMap<String, Int>()
         val subtreeCounts = HashMap<String, HashMap<String, Int>>()
         val subtreeSample = HashMap<String, MediaItem>()
-        items.forEach { it ->
+        files.forEach { it ->
             var dir = it.path.replace('\\', '/').substringBeforeLast('/', "")
             var hops = 0
             val key = if (it.scrapeStatus == ScrapeStatus.MATCHED) identityKeyOf(it) else null
@@ -283,9 +286,9 @@ object LibraryGrouping {
         }
 
         mark("subtree")
-        val seriesByFolder = seriesFolders(items.map { it.path })
+        val seriesByFolder = seriesFolders(files.map { it.path })
 
-        val junkRoots = items.groupBy { FilenameParser.animeShowRoot(it.path) }
+        val junkRoots = files.groupBy { FilenameParser.animeShowRoot(it.path) }
             .filterKeys { it != null }
             .filterValues { g -> g.count(::softUnidentified).let { n -> n >= 3 && n >= g.size * 0.6 } }
             .keys.filterNotNull().toHashSet()
@@ -297,7 +300,7 @@ object LibraryGrouping {
         // is what holds the files together rather than a folder.
         mark("series")
         val strayHits = HashSet<String>()
-        items.filter { FilenameParser.isShelfFolder(seriesFolder(it.path).substringAfterLast('/')) }
+        files.filter { FilenameParser.isShelfFolder(seriesFolder(it.path).substringAfterLast('/')) }
             .groupBy { seriesFolder(it.path) + titleShard(it) }
             .forEach { (_, g) ->
                 if (g.size < 3) return@forEach
@@ -312,7 +315,7 @@ object LibraryGrouping {
         // two or more programme names there is not one work: 29 files on `Documentary/PBS` all
         // matched The Medici, and Rick Steves' Europe, Napoleon and 维多利亚女王的帝国 rode onto its
         // card. Sound for the same reason the test above is: a shard now names the programme.
-        items.filter { FilenameParser.isShelfFolder(it.path.substringBeforeLast('/').substringAfterLast('/')) }
+        files.filter { FilenameParser.isShelfFolder(it.path.substringBeforeLast('/').substringAfterLast('/')) }
             .groupBy { identityKeyOf(it) }
             .forEach { (id, g) ->
                 if (id == null) return@forEach
@@ -323,7 +326,7 @@ object LibraryGrouping {
         // identified as one programme and the fifth not. The fifth is that programme too.
         mark("stray")
         val adopted = HashMap<String, String>()
-        items.filter { FilenameParser.isShelfFolder(seriesFolder(it.path).substringAfterLast('/')) }
+        files.filter { FilenameParser.isShelfFolder(seriesFolder(it.path).substringAfterLast('/')) }
             .groupBy { seriesFolder(it.path) + titleShard(it) }
             .forEach { (_, g) ->
                 if (g.size < 3) return@forEach
@@ -335,17 +338,20 @@ object LibraryGrouping {
             }
 
         mark("adopt")
-        val mainMovies = mainMovies(items)
+        val mainMovies = mainMovies(files)
 
         mark("movies")
-        val byKey = oneFilmOnTwoDatabases(
-            items.groupBy { keyOf(it, junkRoots, anchorByFolder, seriesByFolder, mainMovies, strayHits, adopted, ::softUnidentified, ::subtreeAnchorOf) },
-        )
+        val streamKeys = serverGroupKeys(streams)
+        val byKey = oneFilmOnTwoDatabases(items.groupBy {
+            streamKeys[it.id] ?: keyOf(it, junkRoots, anchorByFolder, seriesByFolder, mainMovies, strayHits, adopted, ::softUnidentified, ::subtreeAnchorOf)
+        })
         mark("key")
         return byKey.map { (key, groupItems) ->
             // Keyed once per item, not once per comparison: sortKey re-reads the file name, and a
             // comparator that calls it is asked n log n times for n answers.
-            val sorted = groupItems
+            // A one-file card already has its playback order; parsing an episode number from
+            // each movie filename here dominated large remote walls.
+            val sorted = if (groupItems.size == 1) groupItems else groupItems
                 .map { Triple(it, EpisodeNaming.sortKey(it), it.fileName.lowercase()) }
                 .sortedWith(compareBy({ it.first.season ?: 0 }, { it.second }, { it.third }))
                 .map { it.first }
@@ -359,7 +365,9 @@ object LibraryGrouping {
             // Preferring a feature over an extra comes SECOND: 劇場版 GのレコンギスタⅤ was itself
             // tagged an extra by the scraper, which left the disc's stray TVCM as the only "main"
             // in the card and let it do the naming. Carrying this card's identity comes first.
-            val ours = sorted.filter { identityKeyOf(it) == key.removeSuffix("|movie") }
+            val base = key.removeSuffix("|movie")
+            val identity = if (isCatalogKey(base)) base.substringBefore("|source=") else base
+            val ours = sorted.filter { identityKeyOf(it) == identity }
             val own = ours.filterNot { underExtrasFolder(it.path) || it.contentTag == ContentKind.EXTRA }
                 // A file FILED under 特典DISC/ never names the card; a feature the scraper merely
                 // mistagged still may — 劇場版 GのレコンギスタⅤ was itself tagged an extra, and the
@@ -471,8 +479,8 @@ object LibraryGrouping {
     }
 
     private fun searchOthers(rep: MediaItem, all: List<MediaItem>): List<String> = buildList {
-        // The release folder's own name — what the user typed when they filed it.
-        all.firstOrNull()?.path?.replace('\\', '/')?.trimEnd('/')?.substringBeforeLast('/', "")?.substringAfterLast('/')
+        // A real release folder can be a search term. A server's opaque streaming ID cannot.
+        all.firstOrNull { !isServerStream(it) }?.path?.replace('\\', '/')?.trimEnd('/')?.substringBeforeLast('/', "")?.substringAfterLast('/')
             ?.takeIf { it.isNotBlank() && !FilenameParser.isShelfFolder(it) }
             ?.let { add(FilenameParser.parse(it).title) }
         addAll(peopleOf(rep))
@@ -547,6 +555,40 @@ object LibraryGrouping {
         // still the work's own name.
         val titles = SearchKeys.plain(g.searchTitles).mapTo(HashSet(), HanFold::fold)
         return g.searchKeys.none { raw -> HanFold.fold(raw).let { k -> (k !in people || k in titles) && k.contains(q) } }
+    }
+
+    private fun isCatalogKey(key: String) =
+        key.startsWith("emby:") || key.startsWith("jellyfin:") || key.startsWith("plex:")
+
+    private val videoStreamRoute = Regex("/Videos/[^/?#]+/stream$", RegexOption.IGNORE_CASE)
+
+    private fun isServerStream(item: MediaItem): Boolean {
+        val path = item.path
+        if (!path.startsWith("http://", ignoreCase = true) && !path.startsWith("https://", ignoreCase = true)) return false
+        if (item.collectionKey?.let(::isCatalogKey) == true) return true
+        return videoStreamRoute.containsMatchIn(path.substringBefore('?').substringBefore('#'))
+    }
+
+    private fun serverGroupKeys(streams: List<MediaItem>): Map<String, String> {
+        val keys = HashMap<String, String>(streams.size)
+        val byCard = streams.groupBy {
+            val identity = identityKeyOf(it) ?: "stream:${it.id}"
+            if (it.kind == MediaKind.MOVIE) "$identity|movie" else identity
+        }
+        for ((key, rows) in byCard) {
+            // Two servers may independently assign the same ID. Preserve existing card keys where
+            // unambiguous, and keep the underlying source-scoped item IDs used by playback history.
+            val firstSource = rows.first().sourceId
+            val collision = isCatalogKey(key) && rows.any { it.sourceId != firstSource }
+            for (row in rows) {
+                keys[row.id] = if (collision) {
+                    val source = java.net.URLEncoder.encode(row.sourceId, "UTF-8")
+                    val scoped = "${row.collectionKey}|source=$source"
+                    if (row.kind == MediaKind.MOVIE) "$scoped|movie" else scoped
+                } else key
+            }
+        }
+        return keys
     }
 
     /**

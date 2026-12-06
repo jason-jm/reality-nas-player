@@ -94,6 +94,11 @@ import com.therealityteam.videoplayer.ui.library.LibraryGrouping
 import com.therealityteam.videoplayer.ui.library.LibraryNavState
 import com.therealityteam.videoplayer.ui.library.LibraryTaskProgress
 import com.therealityteam.videoplayer.ui.library.LibraryViewModel
+import com.therealityteam.videoplayer.ui.library.ServerCatalogRoute
+import com.therealityteam.videoplayer.ui.library.ServerCatalogScreen
+import com.therealityteam.videoplayer.ui.common.DetailActionRow
+import com.therealityteam.videoplayer.data.source.JellyfinClient
+import com.therealityteam.videoplayer.data.model.SourceType
 import com.therealityteam.videoplayer.ui.library.PosterWall
 import com.therealityteam.videoplayer.ui.library.TaskProgress
 import com.therealityteam.videoplayer.ui.library.icon
@@ -174,6 +179,11 @@ private fun AuraAppContent() {
     val hookSnackbar = LocalSnackbarHostState.current
     val hookScope = rememberCoroutineScope()
     val vm = remember(koinScope) { koinScope.get<LibraryViewModel>() }
+    val configuredSources by vm.sources.collectAsState()
+    val onlineSources = remember(configuredSources) {
+        configuredSources.filter { it.enabled && (it.type == SourceType.EMBY || it.type == SourceType.JELLYFIN) }
+    }
+    var serverRoute by remember { mutableStateOf<ServerCatalogRoute?>(null) }
     val playbackVm = remember(koinScope) { koinScope.get<PlaybackViewModel>() }
     val offline by playbackVm.networkDown.collectAsState()
     val onHeadsetCount = downloadActions?.downloader?.store?.all?.collectAsState()?.value?.count { it.isDone } ?: 0
@@ -255,6 +265,7 @@ private fun AuraAppContent() {
     val searchable by vm.searchableGroups.collectAsState()
     // Until the library is read and grouped, the wall paints last session's snapshot: the same
     // cards to look at, not to open (each stands on a stub) — the shell keeps taps off.
+    val personal by vm.directPersonalCards.collectAsState()
     val wallLive by vm.wallLive.collectAsState()
     val snapshot by vm.wallSnapshot.collectAsState()
     LaunchedEffect(wallLive, snapshot.size, groups.size) {
@@ -715,8 +726,10 @@ private fun AuraAppContent() {
     // 历史 is a timeline: it is always in the order things were watched, whatever order the other
     // shelves are in (A→Z over a history answers nothing) — so it has no order chip either.
     val historyTimeline = view == LibSection.HISTORY && !searching
-    val wallFiltered = remember(wallGroups, view, sort, showAdult) {
-        LibraryGrouping.filter(wallGroups, view, "", if (view == LibSection.HISTORY) LibSort.WATCHED else sort, showAdult)
+    val personalWall = remember(wallGroups, personal) { if (personal.isEmpty()) wallGroups else wallGroups + personal }
+    val shelf = if (view in LIST_SECTIONS) personalWall else wallGroups
+    val wallFiltered = remember(shelf, view, sort, showAdult) {
+        LibraryGrouping.filter(shelf, view, "", if (view == LibSection.HISTORY) LibSort.WATCHED else sort, showAdult)
     }
     // Remembered here, above the pages that return early (设置, 来源, a title's page): below them, each of those
     // pages dropped what the wall had worked out, and the way back sorted, filtered and counted the whole library
@@ -725,7 +738,17 @@ private fun AuraAppContent() {
         if (!wallLive || view != LibSection.ALL || searching || wallFilter.isActive || sort == LibSort.RECENT) emptyList()
         else LibrarySort.apply(if (showAdult) wallGroups else wallGroups.filterNot { it.category == LibCategory.ADULT }, LibSort.RECENT).take(RECENT_COUNT)
     }
-    val counts = remember(wallGroups, showAdult) { shelfCounts(wallGroups, showAdult) }
+    val counts = remember(wallGroups, personalWall, showAdult) { shelfCounts(wallGroups, personalWall, showAdult) }
+    serverRoute?.let { route ->
+        val source = onlineSources.firstOrNull { it.id == route.sourceId }
+        if (source != null) {
+            androidx.compose.runtime.key(route, source.uri, source.username, source.password, source.directEmby) {
+                ServerCatalogScreen(route, source, onBack = { serverRoute = null }, onPlay = { play(it, listOf(it)) })
+            }
+            return
+        }
+        LaunchedEffect(route) { serverRoute = null }
+    }
     if (showSettings) {
         SystemBack(what = "设置 closes") { showSettings = false; settingsPage = null }
         SettingsScreen(
@@ -738,7 +761,7 @@ private fun AuraAppContent() {
     }
     if (showSources) {
         SystemBack(what = "来源 closes") { showSources = false }
-        SourcesScreen(onBack = { showSources = false })
+        SourcesScreen(onOpenServer = { serverRoute = ServerCatalogRoute(it.id) }, onBack = { showSources = false })
         return
     }
     // 修正匹配 re-files a card's files under their new identity — under a different card key, which
@@ -770,7 +793,7 @@ private fun AuraAppContent() {
             }
         }
     }
-    val selected = followed ?: selectedKey?.let { key -> groups.firstOrNull { it.key == key } }
+    val selected = followed ?: selectedKey?.let { key -> groups.firstOrNull { it.key == key } ?: personal.firstOrNull { it.key == key } }
     if (selected != null) key(selected.key) {
         val restore = nav.detailKey == selected.key
         // Read as state: a source renamed or added while the page is up relabels its files' folders.
@@ -782,6 +805,14 @@ private fun AuraAppContent() {
         }
         DetailScreen(
             group = selected,
+            browseServerSeries = onlineSources.firstOrNull { it.id == selected.representative.sourceId }?.let { server ->
+                val rep = selected.representative
+                val prefix = server.type.name.lowercase() + ":"
+                val id = rep.collectionKey?.takeIf { rep.kind == com.therealityteam.videoplayer.data.model.MediaKind.EPISODE && it.startsWith(prefix) }?.removePrefix(prefix)
+                id?.let { seriesId ->
+                    server.name to { serverRoute = ServerCatalogRoute(server.id, show = JellyfinClient.Item(seriesId, JellyfinClient.ItemType.SERIES, selected.title)) }
+                }
+            },
             onPlay = { item -> play(item, PlayQueue.of(selected, item)) },
             onPlayFromStart = { item -> play(item, PlayQueue.of(selected, item), startMs = 0L) },
             onToggleFavorite = {
@@ -873,10 +904,10 @@ private fun AuraAppContent() {
     // …less the cards taken out of it from their long-press menus, until each is watched again.
     val continueHidden = remember { GlobalContext.get().get<com.therealityteam.videoplayer.data.repository.ContinueHiddenStore>() }
     val hiddenFromContinue by continueHidden.all.collectAsState()
-    val resume = remember(wallGroups, wallLive, view, searching, showAdult, wallFilter.isActive, hiddenFromContinue) {
+    val resume = remember(personalWall, wallLive, view, searching, showAdult, wallFilter.isActive, hiddenFromContinue) {
         if (!wallLive || view != LibSection.ALL || searching || wallFilter.isActive) emptyList()
         else ContinueWatching.of(
-            if (showAdult) wallGroups else wallGroups.filterNot { it.category == LibCategory.ADULT },
+            if (showAdult) personalWall else personalWall.filterNot { it.category == LibCategory.ADULT },
             hidden = hiddenFromContinue,
         )
     }
@@ -1044,7 +1075,8 @@ private fun AuraAppContent() {
     LaunchedEffect(surpriseRequest, canSurprise) {
         if (surpriseRequest && canSurprise) { surpriseRequest = false; surprise() }
     }
-    val hasHeader = searchPeople.isNotEmpty() || resume.isNotEmpty() || recent.isNotEmpty() || because != null
+    val catalogLinks = onlineSources.filter { searching || (it.directEmby && view == LibSection.ALL) || (!it.directEmby && view == LibSection.TV) }
+    val hasHeader = catalogLinks.isNotEmpty() || searchPeople.isNotEmpty() || resume.isNotEmpty() || recent.isNotEmpty() || because != null
     // 字母索引 beside a long wall in title order — not a search's answer, nor 历史's own order.
     val titleIndex = remember(shown, sort, searching, view) {
         if (sort != LibSort.TITLE || searching || view == LibSection.HISTORY || shown.size < TITLE_INDEX_MIN) null
@@ -1168,9 +1200,10 @@ private fun AuraAppContent() {
             )
         } else if (foldersOpen) {
             val sourceList by vm.sources.collectAsState()
+            val directIds = remember(sourceList) { sourceList.filter { it.directEmby }.mapTo(HashSet()) { it.id } }
             FolderBrowser(
-                items = items,
-                sources = sourceList,
+                items = remember(items, directIds) { if (directIds.isEmpty()) items else items.filterNot { it.sourceId in directIds } },
+                sources = remember(sourceList) { sourceList.filterNot { it.directEmby } },
                 groups = groups,
                 showAdult = showAdult,
                 path = folderPath,
@@ -1278,25 +1311,37 @@ private fun AuraAppContent() {
                     onSelect = { open(it.key) },
                     modifier = Modifier.weight(1f),
                     state = gridState,
-                    header = if (!hasHeader) null else if (searchPeople.isNotEmpty()) {
-                        { SearchPeopleLane(searchPeople, onOpen = { personShown = it }, titlesBelow = shown.isNotEmpty() && searchSections == null) }
-                    } else {
+                    header = if (!hasHeader) null else {
                         {
-                            ContinueHeader(
-                                entries = resume,
-                                onPlay = { entry -> play(entry.item, PlayQueue.of(entry.group, entry.item)) },
-                                onDetails = { entry -> open(entry.group.key) },
-                                recent = recent,
-                                because = because,
-                                series = seriesLane,
-                                onOpen = { card -> open(card.key) },
-                                onOpenSeries = { seriesShown = it },
-                                loadEpisodes = { vm.episodes(it) },
-                            )
+                            Column {
+                                catalogLinks.forEach { source ->
+                                    DetailActionRow(
+                                        title = when {
+                                            searching -> stringResource(R.string.catalog_search_on, source.name)
+                                            source.directEmby -> source.name
+                                            else -> stringResource(R.string.catalog_series_on, source.name)
+                                        },
+                                        description = if (searching) query.trim() else if (source.directEmby) stringResource(R.string.emby_direct) else null,
+                                        onClick = { serverRoute = ServerCatalogRoute(source.id, query.trim()) },
+                                    )
+                                }
+                                if (searchPeople.isNotEmpty()) {
+                                    SearchPeopleLane(searchPeople, onOpen = { personShown = it }, titlesBelow = shown.isNotEmpty() && searchSections == null)
+                                } else if (resume.isNotEmpty() || recent.isNotEmpty() || because != null) {
+                                    ContinueHeader(
+                                        entries = resume,
+                                        onPlay = { entry -> play(entry.item, PlayQueue.of(entry.group, entry.item)) },
+                                        onDetails = { entry -> open(entry.group.key) },
+                                        recent = recent, because = because, series = seriesLane,
+                                        onOpen = { card -> open(card.key) }, onOpenSeries = { seriesShown = it },
+                                        loadEpisodes = { vm.episodes(it) },
+                                    )
+                                }
+                            }
                         }
                     },
                     empty = {
-                        WallEmptyState(
+                        if (catalogLinks.isEmpty() || view != LibSection.ALL || searching) WallEmptyState(
                             loading = !wallLive,
                             filtered = wallFilter.isActive && filtered.isNotEmpty(),
                             onClearFilter = { wallFilter = WallFilter() },
@@ -1376,8 +1421,8 @@ private fun TitleBarNote(text: String) {
 }
 
 /** How many cards each shelf holds, by the same rule the wall filters with. */
-private fun shelfCounts(groups: List<MediaGroup>, showAdult: Boolean): Map<LibSection, Int> =
-    LibSection.entries.associateWith { LibraryGrouping.filter(groups, it, "", LibSort.RECENT, showAdult).size }
+private fun shelfCounts(groups: List<MediaGroup>, personalWall: List<MediaGroup>, showAdult: Boolean): Map<LibSection, Int> =
+    LibSection.entries.associateWith { LibraryGrouping.filter(if (it in LIST_SECTIONS) personalWall else groups, it, "", LibSort.RECENT, showAdult).size }
 
 /**
  * What the wall says when it has no cards to show — and, where there is one, the way out of it:

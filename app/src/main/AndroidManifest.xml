@@ -96,6 +96,8 @@
                 android:value="1"/>
         </activity>
 
+        <service android:name=".platform.SharedVideoAccess" android:exported="false" />
+
         <service
             android:name=".platform.LibraryTaskService"
             android:exported="false"

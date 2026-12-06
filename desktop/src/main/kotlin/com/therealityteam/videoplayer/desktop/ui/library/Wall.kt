@@ -1,5 +1,6 @@
 package com.therealityteam.videoplayer.desktop.ui.library
 
+import com.therealityteam.videoplayer.data.model.SourceType
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
@@ -130,6 +131,19 @@ fun WallPage(
     }
     Column(Modifier.fillMaxSize()) {
         WallHeader(state, shown.size, posterWidth, live)
+        val sources by state.graph.sources.sources.collectAsState()
+        val links = sources.filter { it.enabled && it.type in setOf(SourceType.EMBY, SourceType.JELLYFIN) &&
+            (state.query.isNotBlank() || (it.directEmby && state.section == LibSection.ALL) || (!it.directEmby && state.section == LibSection.TV)) }
+        links.forEach { source ->
+            val label = when {
+                state.query.isNotBlank() -> s["catalog_search_on", source.name]
+                source.directEmby -> source.name
+                else -> s["catalog_series_on", source.name]
+            }
+            AuraButton(label,
+                onClick = { state.go(Page.Server(source.id, state.query.trim())) },
+                modifier = Modifier.padding(start = 28.dp, bottom = 6.dp))
+        }
         Box(
             Modifier.fillMaxSize()
                 .focusRequester(state.wallFocus)
@@ -142,7 +156,7 @@ fun WallPage(
                         wallKey(e, state, shown, grid, offset, onPlayGroup) { target -> scope.launch { reveal(grid, target + offset) } }
                 },
         ) {
-            if (shown.isEmpty()) {
+            if (shown.isEmpty() && links.isEmpty()) {
                 EmptyWall(state, live, libraryEmpty, onAddFolder)
             } else {
                 LazyVerticalGrid(

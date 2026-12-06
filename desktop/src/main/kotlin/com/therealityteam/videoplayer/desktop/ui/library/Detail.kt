@@ -1,5 +1,8 @@
 package com.therealityteam.videoplayer.desktop.ui.library
 
+import com.therealityteam.videoplayer.data.model.MediaKind
+import com.therealityteam.videoplayer.data.model.SourceType
+import com.therealityteam.videoplayer.data.source.JellyfinClient
 import com.therealityteam.videoplayer.data.scrape.PublicMovieCatalog
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.VerticalScrollbar
@@ -33,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -140,6 +144,19 @@ fun DetailPage(state: AppState, group: MediaGroup) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Hero(state, group, ordered, numberedRun)
             Column(Modifier.fillMaxWidth().padding(horizontal = 40.dp)) {
+                val sources by state.graph.sources.sources.collectAsState()
+                val server = sources.firstOrNull { it.enabled && it.id == rep.sourceId &&
+                    (it.type == SourceType.EMBY || it.type == SourceType.JELLYFIN) }
+                if (server != null && rep.kind == MediaKind.EPISODE) {
+                    val prefix = server.type.name.lowercase() + ":"
+                    rep.collectionKey?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.let { id ->
+                        AuraButton(s.get("catalog_series_on",server.name), onClick = {
+                            state.go(Page.Server(server.id, show = JellyfinClient.Item(
+                                id, JellyfinClient.ItemType.SERIES, group.title)))
+                        })
+                        Spacer(Modifier.height(16.dp))
+                    }
+                }
                 val overview = rep.overview
                 if (!overview.isNullOrBlank()) {
                     Overview(overview)

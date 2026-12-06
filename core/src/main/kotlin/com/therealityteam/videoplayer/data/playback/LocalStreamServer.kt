@@ -1,5 +1,6 @@
 package com.therealityteam.videoplayer.data.playback
 
+import com.therealityteam.videoplayer.data.source.openSmbSession
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.mssmb2.SMB2CreateDisposition
@@ -493,7 +494,7 @@ class LocalStreamServer {
                 }
                 val auth = if (user.isNullOrEmpty()) AuthenticationContext.anonymous()
                 else AuthenticationContext(user, (pass ?: "").toCharArray(), null)
-                val session = connection.authenticate(auth)
+                val session = connection.openSmbSession(auth)
                 val disk = session.connectShare(loc.share) as DiskShare
                 entries[key] = Entry(client, connection, disk)
                 // What every read of this share costs: signing and encryption are done packet by packet.

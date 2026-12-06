@@ -2,6 +2,11 @@ package com.therealityteam.videoplayer.data.source
 
 import com.therealityteam.videoplayer.util.PRODUCT_NAME
 import com.therealityteam.videoplayer.util.Http
+import com.therealityteam.videoplayer.data.model.MediaSourceConfig
+import com.therealityteam.videoplayer.data.model.SourceType
+import com.therealityteam.videoplayer.data.repository.SourceRepository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -30,12 +35,12 @@ class JellyfinClient {
     /** A logged-in connection: where, as whom, and the token proving it. */
     data class Session(val baseUrl: String, val userId: String, val token: String)
 
-    enum class ItemType { MOVIE, EPISODE, OTHER }
+    enum class ItemType(val wire: String) { MOVIE("Movie"), SERIES("Series"), SEASON("Season"), EPISODE("Episode"), OTHER("") }
 
     data class Person(val name: String, val role: String?, val type: String?, val id: String?)
 
     /**
-     * One playable item as the server describes it. Identity fields are the server's word and are
+     * One catalogue item as the server describes it. Identity fields are the server's word and are
      * carried verbatim; nothing is re-parsed from [path]'s filename.
      */
     data class Item(
@@ -69,6 +74,8 @@ class JellyfinClient {
          * HalfTopAndBottom, FullTopAndBottom, MVC), from its own reading of the file or its name.
          */
         val video3dFormat: String? = null,
+        val isFolder: Boolean = type == ItemType.SERIES || type == ItemType.SEASON,
+        val isVideo: Boolean = type == ItemType.MOVIE || type == ItemType.EPISODE,
     ) {
         val runtimeMinutes: Int? get() = runTimeTicks?.let { (it / TICKS_PER_MINUTE).toInt() }.takeIf { (it ?: 0) > 0 }
     }
@@ -83,6 +90,7 @@ class JellyfinClient {
             val body = JSONObject().put("Username", username).put("Pw", password).toString()
             val conn = (URL("$base/Users/AuthenticateByName").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
+                instanceFollowRedirects = false
                 connectTimeout = 8_000
                 readTimeout = 12_000
                 doOutput = true
@@ -103,20 +111,111 @@ class JellyfinClient {
             }
         }
 
-    /** Every playable item (movies + episodes), paged until the server says that's all of them. */
-    suspend fun allItems(session: Session): List<Item> = withContext(Dispatchers.IO) {
-        val out = mutableListOf<Item>()
-        var start = 0
-        while (true) {
-            val url = itemsUrl(session, start, PAGE_SIZE)
-            val body = Http.getOrThrow(url, authHeaders(session.token))
-                ?: throw SourceException(SourceFault.SERVER, "Jellyfin items HTTP 4xx")
-            val (page, total) = parseItemsPage(body)
-            out += page
-            start += PAGE_SIZE
-            if (out.size >= total || page.isEmpty()) break
+    private val loginLock = Mutex()
+
+    /** Jellyfin can revoke the old token when the same device logs in again. Share one live
+     * session between scanning and browsing; another action may have saved it while we waited. */
+    suspend fun open(source: MediaSourceConfig, sources: SourceRepository): Session = withContext(Dispatchers.IO) {
+        loginLock.withLock {
+            val current = sources.get(source.id) ?: throw SourceException(SourceFault.AUTH)
+            if (!current.enabled || current.type != source.type || current.uri != source.uri ||
+                current.username != source.username || current.password != source.password) throw SourceException(SourceFault.AUTH)
+            val base = normalizeBaseUrl(current.uri)
+            val saved = if (current.type == SourceType.JELLYFIN && !current.token.isNullOrBlank() && !current.serverUserId.isNullOrBlank())
+                Session(base, current.serverUserId, current.token) else null
+            val session = if (saved != null && stillAuthenticated(saved)) saved
+                else authenticate(base, current.username.orEmpty(), current.password.orEmpty())
+            if (!sources.updateSession(source, session.token, session.userId)) throw SourceException(SourceFault.AUTH)
+            session
         }
-        out
+    }
+
+    private fun stillAuthenticated(session: Session): Boolean {
+        val conn = (URL("${session.baseUrl}/Users/Me").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            connectTimeout = 8_000
+            readTimeout = 12_000
+            authHeaders(session.token).forEach(::setRequestProperty)
+        }
+        return try {
+            when (val status = conn.responseCode) {
+                in 200..299 -> conn.inputStream.bufferedReader().use { JSONObject(it.readText()).optString("Id") == session.userId }
+                401, 403, 404 -> false
+                else -> throw SourceException(SourceFault.SERVER, "Jellyfin HTTP $status")
+            }
+        } finally { conn.disconnect() }
+    }
+
+    data class Page(val items: List<Item>, val rawCount: Int, val total: Int?) {
+        fun next(start: Int): Int? {
+            if (rawCount == 0) {
+                if (total != null && start < total) throw SourceException(SourceFault.SERVER, "Incomplete media catalogue at offset $start")
+                return null
+            }
+            val end = Math.addExact(start, rawCount)
+            return end.takeIf { total == null || end < total }
+        }
+    }
+
+    private suspend fun page(session: Session, url: String, beforeAttempt: () -> Unit = {}): Page = withContext(Dispatchers.IO) {
+        val body = Http.getOrThrow(url, authHeaders(session.token), beforeAttempt)
+            ?: throw SourceException(SourceFault.SERVER, "The media server refused the catalogue request")
+        parsePage(body)
+    }
+
+    suspend fun titles(session: Session, type: ItemType, start: Int = 0, limit: Int = 40, term: String = ""): Page =
+        page(session, itemsUrl(session, start, limit, type, term))
+
+    /** User views are already in the order chosen on the server. */
+    suspend fun views(session: Session): List<Item> =
+        page(session, "${session.baseUrl}/Users/${encode(session.userId)}/Views").items.map { it.copy(isFolder = true) }
+
+    suspend fun children(session: Session, parentId: String?, start: Int, term: String, limit: Int = 40): Page {
+        require(start >= 0 && limit > 0 && (parentId != null || term.isNotBlank()))
+        val url = buildString {
+            append("${session.baseUrl}/Users/${encode(session.userId)}/Items?Recursive=${term.isNotBlank()}")
+            parentId?.let { append("&ParentId=${encode(it)}") }
+            if (term.isNotBlank()) append("&SearchTerm=${encode(term.trim())}")
+            append("&Fields=$FIELDS&EnableImages=true&StartIndex=$start&Limit=$limit")
+        }
+        return page(session, url)
+    }
+
+    suspend fun seasonsPage(session: Session, seriesId: String, start: Int, limit: Int = 60): Page =
+        page(session, "${session.baseUrl}/Shows/${encode(seriesId)}/Seasons?UserId=${encode(session.userId)}" +
+            "&Fields=$FIELDS&EnableImages=true&StartIndex=$start&Limit=$limit")
+
+    /** Movies are indexed independently. Episodes are opened one season at a time. */
+    suspend fun forEachOfType(session: Session, type: ItemType, beforePage: () -> Unit = {}, accept: (Item) -> Unit): Boolean {
+        val seen = HashSet<String>()
+        var expectedTotal: Int? = null
+        var complete = true
+        var start = 0
+        do {
+            beforePage()
+            val page = page(session, itemsUrl(session, start, PAGE_SIZE, type, ""), beforePage)
+            beforePage()
+            val previous = seen.size
+            for (item in page.items) if (item.type == type && seen.add(item.id)) accept(item)
+            if (page.rawCount > 0 && seen.size == previous) {
+                throw SourceException(SourceFault.SERVER, "Media server returned no new ${type.wire} items at offset $start")
+            }
+            // Overlapping pages can have the correct row count but omit a movie when the server
+            // changes its library mid-scan. Only a consistent pass may replace the saved index.
+            if (seen.size - previous != page.rawCount) complete = false
+            page.total?.let { total ->
+                if (expectedTotal != null && expectedTotal != total) complete = false
+                expectedTotal = total
+            }
+            start = page.next(start) ?: break
+        } while (true)
+        return complete && (expectedTotal == null || seen.size == expectedTotal)
+    }
+
+    suspend fun episodes(session: Session, seriesId: String, seasonId: String, start: Int = 0, limit: Int = 60): Page {
+        val url = "${session.baseUrl}/Shows/${encode(seriesId)}/Episodes?UserId=${encode(session.userId)}&SeasonId=${encode(seasonId)}" +
+            "&Fields=$FIELDS&EnableImages=true&StartIndex=$start&Limit=$limit"
+        return page(session, url)
     }
 
     /**
@@ -176,10 +275,15 @@ class JellyfinClient {
         }
 
         /** The user-scoped items route — the one form Jellyfin and Emby both serve. */
-        fun itemsUrl(session: Session, startIndex: Int, limit: Int): String =
-            "${session.baseUrl}/Users/${session.userId}/Items?recursive=true" +
-                "&includeItemTypes=Movie,Episode&fields=$FIELDS&enableImages=true" +
-                "&startIndex=$startIndex&limit=$limit"
+        internal fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+        fun itemsUrl(session: Session, startIndex: Int, limit: Int, type: ItemType = ItemType.MOVIE, term: String = ""): String {
+            require(type != ItemType.OTHER && startIndex >= 0 && limit > 0)
+            return "${session.baseUrl}/Users/${encode(session.userId)}/Items?Recursive=true" +
+                "&IncludeItemTypes=${type.wire}&Fields=$FIELDS&EnableImages=true" +
+                "&SortBy=SortName&SortOrder=Ascending&StartIndex=$startIndex&Limit=$limit" +
+                if (term.isBlank()) "" else "&SearchTerm=${encode(term.trim())}"
+        }
 
         /** The item's own poster (movie poster / episode still), when the server has one. */
         fun primaryImageUrl(session: Session, item: Item): String? = item.primaryImageTag?.let {
@@ -248,18 +352,25 @@ class JellyfinClient {
         }
 
         /** One /Items page → the items we can play plus the server's total count. */
-        fun parseItemsPage(body: String): Pair<List<Item>, Int> {
-            val o = JSONObject(body)
-            val total = o.optInt("TotalRecordCount", 0)
-            val arr = o.optJSONArray("Items") ?: return emptyList<Item>() to total
-            val items = (0 until arr.length()).mapNotNull { parseItem(arr.optJSONObject(it) ?: return@mapNotNull null) }
-            return items to total
+        private val FOLDER_TYPES = setOf("Folder", "CollectionFolder", "UserView", "BoxSet", "Series", "Season", "Playlist")
+        private val VIDEO_TYPES = setOf("Video", "MusicVideo", "Trailer")
+
+        internal fun parsePage(body: String): Page {
+            val json = JSONObject(body)
+            val rows = json.getJSONArray("Items")
+            val items = (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let(::parseItem) }
+            val total = json.optInt("TotalRecordCount", -1).takeIf { it > 0 || (it == 0 && rows.length() == 0) }
+            return Page(items, rows.length(), total)
         }
+
+        fun parseItemsPage(body: String): Pair<List<Item>, Int> = parsePage(body).let { it.items to (it.total ?: 0) }
 
         fun parseItem(o: JSONObject): Item? {
             val id = o.optString("Id").takeIf { it.isNotBlank() } ?: return null
             val name = o.optString("Name").takeIf { it.isNotBlank() } ?: return null
             val type = when (o.optString("Type")) {
+                "Series" -> ItemType.SERIES
+                "Season" -> ItemType.SEASON
                 "Movie" -> ItemType.MOVIE
                 "Episode" -> ItemType.EPISODE
                 else -> ItemType.OTHER
@@ -278,6 +389,9 @@ class JellyfinClient {
                 id = id,
                 type = type,
                 name = name,
+                isFolder = o.optBoolean("IsFolder") || o.optString("Type") in FOLDER_TYPES,
+                isVideo = type == ItemType.MOVIE || type == ItemType.EPISODE || o.optString("MediaType") == "Video" ||
+                    o.optString("Type") in VIDEO_TYPES,
                 originalTitle = o.optString("OriginalTitle").ifBlank { null },
                 year = o.optInt("ProductionYear").takeIf { it in 1870..2100 },
                 overview = o.optString("Overview").ifBlank { null },

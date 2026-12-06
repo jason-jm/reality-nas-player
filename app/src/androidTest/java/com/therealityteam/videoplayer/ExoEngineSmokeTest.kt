@@ -15,6 +15,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 
 /**
  * The ExoPlayer engine against a real MKV on the device: two audio tracks (jpn/zho), two
@@ -87,6 +89,56 @@ class ExoEngineSmokeTest {
                 frames.setOnImageAvailableListener(null, null)
                 frames.close()
             }
+        }
+    }
+
+    @Test
+    fun draggingLandsOnADecodedFrameAndPreservesPlaybackIntent() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val ctx = inst.targetContext
+        // Two minutes of synthetic H.264/AAC, 12 fps with one keyframe per second.
+        val fixture = File.createTempFile("timeline-", ".mp4", ctx.cacheDir)
+        inst.context.assets.open("timeline-120s.mp4").use { input ->
+            fixture.outputStream().use { output -> input.copyTo(output) }
+        }
+        val frames = ImageReader.newInstance(96, 64, ImageFormat.PRIVATE, 3)
+        frames.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(Looper.getMainLooper()))
+        val frameMs = AtomicLong(-1)
+        lateinit var engine: ExoPlaybackManager
+        inst.runOnMainSync {
+            engine = ExoPlaybackManager(ctx)
+            engine.player.setVideoFrameMetadataListener { pts, _, _, _ -> frameMs.set(pts / 1000) }
+            engine.setVideoSurface(frames.surface)
+        }
+        fun drag(vararg targets: Long) {
+            inst.runOnMainSync { engine.beginScrub() }
+            for (ms in targets) {
+                inst.runOnMainSync { engine.scrubTo(ms) }
+                Thread.sleep(85)
+            }
+            inst.runOnMainSync { engine.endScrub(targets.last()) }
+        }
+        try {
+            inst.runOnMainSync { engine.setup(fixture.toURI().toString()) }
+            waitFor("fixture is playing") { engine.state.value == PlaybackState.PLAYING && frameMs.get() >= 0 }
+            inst.runOnMainSync { engine.pause() }
+            drag(22_000, 44_000, 72_000, 94_650)
+            waitFor("paused picture actually reaches 01:34") {
+                abs(frameMs.get() - 94_650) < 200 && engine.state.value == PlaybackState.PAUSED
+            }
+            inst.runOnMainSync { engine.play() }
+            waitFor("play resumes from the chosen frame") { frameMs.get() > 95_200 }
+            drag(85_000, 55_000, 31_000, 30_250)
+            waitFor("the picture plays on from the backward seek") {
+                frameMs.get() in 30_900..34_000 && engine.state.value == PlaybackState.PLAYING
+            }
+        } finally {
+            inst.runOnMainSync {
+                engine.release()
+                frames.setOnImageAvailableListener(null, null)
+                frames.close()
+            }
+            fixture.delete()
         }
     }
 

@@ -23,6 +23,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.text.CuesWithTiming
@@ -112,6 +113,13 @@ class ExoPlaybackManager(private val context: Context) : PlayerEngine {
                 /* bufferForPlaybackMs= */ 1_000,
                 /* bufferForPlaybackAfterRebufferMs= */ 2_000,
             )
+            .build(),
+    ).setScrubbingModeParameters(
+        // Use the regular decoder flush for each seek. A PICO codec can otherwise keep displaying
+        // the pre-drag frame even though the media session already reports the new position.
+        ScrubbingModeParameters.Builder()
+            .setAllowSkippingMediaCodecFlush(false)
+            .setUseDecodeOnlyFlag(false)
             .build(),
     ).setMediaSourceFactory(sourceFactory).build().apply {
         // Subtitles: the reader's own language in every spelling a container might use, then
@@ -973,8 +981,8 @@ class ExoPlaybackManager(private val context: Context) : PlayerEngine {
 
     override fun endScrub(ms: Long) {
         val held = scrubbing
-        stopScrubbing()
         seekTo(ms)
+        stopScrubbing()
         if (held) android.util.Log.i("AuraScrub", "let go at ${ms}ms, playing=${player.playWhenReady}")
     }
 

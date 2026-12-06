@@ -66,6 +66,8 @@ import com.therealityteam.videoplayer.data.source.faultOf
 import com.therealityteam.videoplayer.desktop.i18n.LocalStrings
 import com.therealityteam.videoplayer.desktop.i18n.Strings
 import com.therealityteam.videoplayer.desktop.platform.Pickers
+import com.therealityteam.videoplayer.desktop.ui.Page
+import com.therealityteam.videoplayer.desktop.ui.components.AuraSwitch
 import com.therealityteam.videoplayer.desktop.ui.AppState
 import com.therealityteam.videoplayer.desktop.ui.addFolder
 import com.therealityteam.videoplayer.desktop.ui.components.AuraButton
@@ -266,10 +268,21 @@ private fun SourceDetail(
             Txt(src.name.ifBlank { kindLabel(src.type, s) }, Aura.type.title1, c.text)
             Txt(if (src.type == SourceType.LOCAL) s["sources_local_desc"] else s["sources_kind_share", kindLabel(src.type, s)], Aura.type.callout, c.textSecondary)
         }
-        AuraButton(s["sources_scan"], { state.graph.library.rescanSource(src) }, kind = ButtonKind.Primary, icon = Lucide.RefreshCw, enabled = idle && st != ScanState.Scanning)
+        if (src.directEmby) AuraButton(s["emby_direct"], { state.go(Page.Server(src.id)) },
+            kind = ButtonKind.Primary, icon = Lucide.FolderOpen)
+        else AuraButton(s["sources_scan"], { state.graph.library.rescanSource(src) }, kind = ButtonKind.Primary, icon = Lucide.RefreshCw, enabled = idle && st != ScanState.Scanning)
     }
     Spacer(Modifier.height(24.dp))
-    Section(s["sources_status"]) {
+    if (src.type == SourceType.EMBY) {
+        Section(s["emby_include"]) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(s["emby_mode_hint"], Aura.type.callout, c.textSecondary, Modifier.weight(1f), maxLines = 4)
+                AuraSwitch(src.includeInLibrary,
+                    { state.graph.library.setIncludeInLibrary(src.id, it) }, label = s["emby_include"])
+            }
+        }
+    }
+    if (!src.directEmby) Section(s["sources_status"]) {
         val (line1, line2, tone) = when (st) {
             null -> if (held != null && held.files > 0) {
                 Triple(s["d_source_in_library", held.files], s["d_source_identified", held.identified], 1)
@@ -459,7 +472,7 @@ private fun SourceForm(state: AppState, type: SourceType, onBack: () -> Unit, on
             // An SMB address without a share cannot be scanned: that is what Browse is for.
             val smbNeedsShare = type == SourceType.SMB && smbHost(uri) == uri.trim().removePrefix("smb://").trim('/')
             AuraButton(
-                s["sources_add_and_scan"],
+                s[if (type == SourceType.EMBY) "emby_connect" else "sources_add_and_scan"],
                 {
                     val normalized = when {
                         type == SourceType.SMB && !uri.trim().startsWith("smb://") -> "smb://" + uri.trim().trimStart('/')
@@ -483,6 +496,7 @@ private fun SourceForm(state: AppState, type: SourceType, onBack: () -> Unit, on
                     )
                     state.graph.library.addSource(cfg)
                     onAdded(cfg.id)
+                    if (cfg.directEmby) state.go(Page.Server(cfg.id))
                 },
                 kind = if (type == SourceType.SMB) ButtonKind.Secondary else ButtonKind.Primary,
                 enabled = canAdd && !smbNeedsShare,

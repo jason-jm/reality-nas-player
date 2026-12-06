@@ -109,4 +109,11 @@
     <string name="lib_history_this_week">Wcześniej w tym tygodniu</string>
     <string name="lib_history_this_month">Wcześniej w tym miesiącu</string>
     <string name="lib_history_earlier">Dawniej</string>
+    <string name="catalog_search_on">Szukaj na serwerze %1$s</string>
+    <string name="catalog_series_on">Przeglądaj seriale na serwerze %1$s</string>
+    <string name="catalog_episode_filter">Odcinki</string>
+    <string name="emby_direct">Przeglądaj biblioteki</string>
+    <string name="emby_connect">Połącz i przeglądaj</string>
+    <string name="emby_include">Dodaj do ściany plakatów</string>
+    <string name="emby_mode_hint">Włącz, aby przeskanować serwer. Po wyłączeniu biblioteki będą wyświetlane w kolejności ustawionej na serwerze.</string>
 </resources>

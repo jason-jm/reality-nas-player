@@ -43,6 +43,7 @@ import com.therealityteam.videoplayer.data.source.SourceFault
 import com.therealityteam.videoplayer.di.AURA_SESSION_SCOPE_ID
 import com.therealityteam.videoplayer.ui.common.DangerRow
 import com.therealityteam.videoplayer.ui.common.DetailActionRow
+import com.therealityteam.videoplayer.ui.common.DetailSwitchRow
 import com.therealityteam.videoplayer.ui.common.DetailNote
 import com.therealityteam.videoplayer.ui.common.DetailPane
 import com.therealityteam.videoplayer.ui.common.DetailRow
@@ -286,7 +287,7 @@ private fun localScanState(status: Map<String, ScanState>): ScanState? {
  * "leave it blank".
  */
 @Composable
-fun SourcesScreen(onBack: () -> Unit) {
+fun SourcesScreen(onOpenServer: (MediaSourceConfig) -> Unit, onBack: () -> Unit) {
     val koinScope = remember { GlobalContext.get().getScope(AURA_SESSION_SCOPE_ID) }
     val vm = remember(koinScope) { koinScope.get<LibraryViewModel>() }
     val sources by vm.sources.collectAsState()
@@ -523,7 +524,7 @@ fun SourcesScreen(onBack: () -> Unit) {
                                 )
                             }
                         },
-                        onSave = { type ->
+                        onSave = save@{ type ->
                             val address = remoteAddress(type, uri)
                             val cfg = if (editing != null) {
                                 editing.copy(
@@ -553,6 +554,10 @@ fun SourcesScreen(onBack: () -> Unit) {
                             clearForm()
                             addType = null
                             chosen = SourceSel.Configured(cfg.id)
+                            if (cfg.directEmby) {
+                                onOpenServer(cfg)
+                                return@save
+                            }
                             val message = context.getString(
                                 if (editing != null) R.string.sources_saved_toast else R.string.sources_added_toast,
                                 cfg.name,
@@ -588,6 +593,8 @@ fun SourcesScreen(onBack: () -> Unit) {
                             state = status[source.id],
                             held = held[source.id] ?: 0,
                             onScan = { vm.rescanSource(source) },
+                            onOpenServer = { onOpenServer(source) },
+                            onSetIncluded = { vm.setIncludeInLibrary(source.id, it) },
                             onEdit = {
                                 name = source.name
                                 uri = source.uri
@@ -753,7 +760,11 @@ private fun AddSourceDetail(
         SourceType.PLEX -> uri.isNotBlank() && (pass.isNotBlank() || hasSavedSecret)
         else -> uri.isNotBlank() && (!type.needsAccount || user.isNotBlank())
     }
-    val saveLabel = stringResource(if (editing != null) R.string.sources_save_and_scan else R.string.sources_add_and_scan)
+    val saveLabel = stringResource(when {
+        type == SourceType.EMBY && editing?.includeInLibrary != true -> R.string.emby_connect
+        editing != null -> R.string.sources_save_and_scan
+        else -> R.string.sources_add_and_scan
+    })
 
     DetailPane(
         title = if (editing != null) {
@@ -909,6 +920,8 @@ private fun ConfiguredSourceDetail(
     state: ScanState?,
     held: Int,
     onScan: () -> Unit,
+    onOpenServer: () -> Unit,
+    onSetIncluded: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onBrowse: () -> Unit,
     onRemove: () -> Unit,
@@ -937,7 +950,9 @@ private fun ConfiguredSourceDetail(
                     )
                 },
             ) { Text(stringResource(R.string.sources_edit)) }
-            Button(
+            if (source.directEmby) {
+                Button(onClick = onOpenServer) { Text(stringResource(R.string.emby_direct)) }
+            } else Button(
                 onClick = onScan,
                 enabled = state != ScanState.Scanning,
                 leadingIcon = {
@@ -950,10 +965,16 @@ private fun ConfiguredSourceDetail(
             ) { Text(stringResource(R.string.sources_scan)) }
         },
     ) {
-        GroupLabel(stringResource(R.string.sources_status))
-        ScanStatusRow(state, held)
+        if (source.type == SourceType.EMBY) {
+            DetailSwitchRow(title = stringResource(R.string.emby_include), description = stringResource(R.string.emby_mode_hint),
+                checked = source.includeInLibrary, onCheckedChange = onSetIncluded)
+        }
+        if (!source.directEmby) {
+            GroupLabel(stringResource(R.string.sources_status))
+            ScanStatusRow(state, held)
+        }
         // A failure points at the one thing that fixes it, right under the reason.
-        if (state is ScanState.Failed) {
+        if (!source.directEmby && state is ScanState.Failed) {
             when {
                 browseIsTheFix ->
                     DetailActionRow(

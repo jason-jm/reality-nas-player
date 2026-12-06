@@ -88,4 +88,11 @@
     <string name="lib_history_this_week">本週</string>
     <string name="lib_history_this_month">本月</string>
     <string name="lib_history_earlier">更早</string>
+    <string name="catalog_search_on">在 %1$s 上搜尋</string>
+    <string name="catalog_series_on">瀏覽 %1$s 上的影集</string>
+    <string name="catalog_episode_filter">單集</string>
+    <string name="emby_direct">直接瀏覽媒體庫</string>
+    <string name="emby_connect">連線並瀏覽</string>
+    <string name="emby_include">加入統一海報牆</string>
+    <string name="emby_mode_hint">開啟後會掃描此伺服器。關閉後依伺服器原有的媒體庫與順序瀏覽。</string>
 </resources>

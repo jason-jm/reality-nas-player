@@ -95,4 +95,11 @@
     <string name="lib_history_this_week">Tidligere i denne uge</string>
     <string name="lib_history_this_month">Tidligere i denne måned</string>
     <string name="lib_history_earlier">Før det</string>
+    <string name="catalog_search_on">Søg på %1$s</string>
+    <string name="catalog_series_on">Gennemse serier på %1$s</string>
+    <string name="catalog_episode_filter">Afsnit</string>
+    <string name="emby_direct">Gennemse biblioteker</string>
+    <string name="emby_connect">Opret forbindelse og gennemse</string>
+    <string name="emby_include">Føj til plakatvæggen</string>
+    <string name="emby_mode_hint">Slå til for at scanne serveren. Slå fra for at se bibliotekerne i serverens rækkefølge.</string>
 </resources>

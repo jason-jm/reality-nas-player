@@ -94,6 +94,7 @@ fun main(args: Array<String>) {
     Log.i("Aura", "starting · data ${Host.dataDir} · log ${LogFile.file}")
     val graph = AppGraph(Host.dataDir)
     Images.artwork = graph.artwork
+    Images.serverSources = graph.sources
     Images.frameStills = { item -> graph.frameStills.still(item) }
     graph.sync.start()
     // Frame posters once the wall is up, and again whenever a scan or scrape has finished.

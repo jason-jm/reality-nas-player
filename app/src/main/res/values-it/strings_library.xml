@@ -102,4 +102,11 @@
     <string name="lib_history_this_week">Questa settimana</string>
     <string name="lib_history_this_month">Questo mese</string>
     <string name="lib_history_earlier">Prima</string>
+    <string name="catalog_search_on">Cerca su %1$s</string>
+    <string name="catalog_series_on">Sfoglia le serie su %1$s</string>
+    <string name="catalog_episode_filter">Episodi</string>
+    <string name="emby_direct">Sfoglia le librerie</string>
+    <string name="emby_connect">Connetti e sfoglia</string>
+    <string name="emby_include">Includi nella bacheca delle locandine</string>
+    <string name="emby_mode_hint">Attiva per analizzare il server. Disattiva per sfogliare le librerie nell’ordine del server.</string>
 </resources>

@@ -113,6 +113,7 @@ fun SmbBrowsePane(
         result
             .onSuccess { entries = it; needsAuth = false; authRefused = false }
             .onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
                 val fault = faultOf(it)
                 if (fault == SourceFault.AUTH) {
                     // The first refusal is the server asking for an account; a refusal after the

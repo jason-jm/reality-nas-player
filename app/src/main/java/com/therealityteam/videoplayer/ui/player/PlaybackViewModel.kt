@@ -16,6 +16,7 @@ import com.therealityteam.videoplayer.data.playback.ChapterReader
 import com.therealityteam.videoplayer.data.playback.ChapterStillPlan
 import com.therealityteam.videoplayer.data.playback.Chapter
 import com.therealityteam.videoplayer.data.playback.SubtitleStyle
+import com.therealityteam.videoplayer.platform.SharedVideoAccess
 import android.content.Context
 import android.view.Surface
 import com.pico.spatial.core.ecs.Entity
@@ -2510,6 +2511,8 @@ class PlaybackViewModel(
     }
 
     private fun startItem(item: MediaItem, overrideStartMs: Long? = null) {
+        val previousPath = _current.value?.path
+        if (previousPath != item.path) SharedVideoAccess.release(previousPath)
         autoSkippedIntros.clear()
         // A drag still under way belongs to the file it was on (the engine's setup lets go of it too).
         scrubJob?.cancel()
@@ -3855,6 +3858,7 @@ class PlaybackViewModel(
         sync?.nudge(minGapMs = 15_000)
         manager.pause()
         manager.endSession()
+        SharedVideoAccess.release(_current.value?.path)
         releaseBridge()
         forgetChapterStills()
         panoJob?.cancel()
