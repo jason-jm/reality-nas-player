@@ -58,7 +58,7 @@
     <string name="source_blurb_sftp">Tiedostot salattuina SSH:n kautta – NAS tai mikä tahansa tietokone, jossa SSH on käytössä</string>
     <string name="source_blurb_nfs">NFS:llä jaettu NAS-kansio – NAS päästää tämän laitteen sisään osoitteen perusteella</string>
     <string name="source_blurb_dlna">DLNA- / UPnP-mediapalvelin verkossasi</string>
-    <string name="source_blurb_jellyfin">Käytä kirjastoa, jonka palvelimesi on jo järjestänyt – valmis sekunneissa</string>
+    <string name="source_blurb_jellyfin">Selaa palvelimesi kirjastoja ja tuotantokausia</string>
     <string name="source_blurb_emby">Samaa perhettä kuin Jellyfin; kirjaudu sisään ja säilytä palvelimen oma järjestys</string>
     <string name="source_blurb_plex">Yhdistä X-Plex-Token-tunnuksella; elokuva- ja sarjakirjastot tulevat suoraan</string>
     <string name="source_uri_label_host">Isäntä</string>

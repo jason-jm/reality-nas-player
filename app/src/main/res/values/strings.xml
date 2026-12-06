@@ -60,7 +60,7 @@
     <string name="source_blurb_sftp">Files over SSH, encrypted — a NAS or any computer with SSH on</string>
     <string name="source_blurb_nfs">A NAS folder shared over NFS — the NAS lets this device in by its address</string>
     <string name="source_blurb_dlna">A DLNA / UPnP media server on your network</string>
-    <string name="source_blurb_jellyfin">Take the library your server already sorted — ready in seconds</string>
+    <string name="source_blurb_jellyfin">Browse the libraries and seasons you set up on your server</string>
     <string name="source_blurb_emby">Same family as Jellyfin; sign in and keep the server\'s own sorting</string>
     <string name="source_blurb_plex">Connect with an X-Plex-Token; film and show libraries come straight in</string>
     <string name="source_uri_label_host">Host</string>

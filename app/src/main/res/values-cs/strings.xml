@@ -58,7 +58,7 @@
     <string name="source_blurb_sftp">Soubory přes SSH, šifrovaně — NAS nebo jakýkoli počítač se zapnutým SSH</string>
     <string name="source_blurb_nfs">Složka na NAS sdílená přes NFS — NAS toto zařízení pustí podle jeho adresy</string>
     <string name="source_blurb_dlna">Mediální server DLNA / UPnP ve vaší síti</string>
-    <string name="source_blurb_jellyfin">Převezměte knihovnu, kterou už server roztřídil — hotovo za pár sekund</string>
+    <string name="source_blurb_jellyfin">Procházejte knihovny a řady přímo na svém serveru</string>
     <string name="source_blurb_emby">Stejná rodina jako Jellyfin; přihlaste se a ponechte si třídění serveru</string>
     <string name="source_blurb_plex">Připojení pomocí X-Plex-Token; knihovny filmů a seriálů se načtou rovnou</string>
     <string name="source_uri_label_host">Hostitel</string>

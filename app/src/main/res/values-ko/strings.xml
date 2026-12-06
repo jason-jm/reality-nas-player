@@ -52,7 +52,7 @@
     <string name="source_blurb_sftp">SSH를 통한 암호화된 파일 접근 — NAS나 SSH가 켜진 컴퓨터</string>
     <string name="source_blurb_nfs">NFS로 공유된 NAS 폴더 — NAS에서 이 기기의 주소를 허용해요</string>
     <string name="source_blurb_dlna">네트워크의 DLNA / UPnP 미디어 서버</string>
-    <string name="source_blurb_jellyfin">서버에서 이미 정리한 라이브러리를 그대로 가져와요 — 몇 초면 끝나요</string>
+    <string name="source_blurb_jellyfin">서버의 라이브러리를 그대로 탐색하고 시즌별로 에피소드를 선택하세요</string>
     <string name="source_blurb_emby">Jellyfin과 같은 계열이에요. 로그인하면 서버의 정리를 그대로 사용해요</string>
     <string name="source_blurb_plex">X-Plex-Token으로 연결해요. 영화와 TV 프로그램 라이브러리를 바로 가져와요</string>
     <string name="source_uri_label_host">호스트</string>

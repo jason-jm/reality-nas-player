@@ -52,7 +52,7 @@
     <string name="source_blurb_sftp">SSH 経由で暗号化してファイルにアクセス。NAS や SSH を有効にしたコンピュータ</string>
     <string name="source_blurb_nfs">NFS で共有した NAS のフォルダ。NAS 側でこのデバイスのアドレスを許可します</string>
     <string name="source_blurb_dlna">ネットワーク上の DLNA / UPnP メディアサーバー</string>
-    <string name="source_blurb_jellyfin">サーバーで整理済みのライブラリをそのまま取り込み。数秒で完了します</string>
+    <string name="source_blurb_jellyfin">サーバー上のライブラリをそのまま閲覧し、シーズン別にエピソードを選べます</string>
     <string name="source_blurb_emby">Jellyfin と同系統。サインインすれば、サーバーの整理をそのまま使います</string>
     <string name="source_blurb_plex">X-Plex-Token で接続。映画と番組のライブラリをそのまま取り込みます</string>
     <string name="source_uri_label_host">ホスト</string>

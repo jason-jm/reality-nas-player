@@ -52,7 +52,7 @@
     <string name="source_blurb_sftp">SSH üzerinden şifreli dosyalar — bir NAS veya SSH açık herhangi bir bilgisayar</string>
     <string name="source_blurb_nfs">NFS ile paylaşılan bir NAS klasörü — NAS bu cihaza adresine göre izin verir</string>
     <string name="source_blurb_dlna">Ağınızdaki bir DLNA / UPnP medya sunucusu</string>
-    <string name="source_blurb_jellyfin">Sunucunuzun zaten düzenlediği kitaplığı alın — saniyeler içinde hazır</string>
+    <string name="source_blurb_jellyfin">Sunucunuzdaki kitaplıklara ve sezonlara doğrudan göz atın</string>
     <string name="source_blurb_emby">Jellyfin ile aynı aileden; oturum açın, sunucunun kendi düzeni korunsun</string>
     <string name="source_blurb_plex">Bir X-Plex-Token ile bağlanın; film ve dizi kitaplıkları doğrudan gelir</string>
     <string name="source_uri_label_host">Ana bilgisayar</string>

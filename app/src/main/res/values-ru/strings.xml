@@ -58,7 +58,7 @@
     <string name="source_blurb_sftp">Файлы по SSH с шифрованием — NAS или любой компьютер с включённым SSH</string>
     <string name="source_blurb_nfs">Папка NAS, открытая по NFS, — NAS пускает это устройство по его адресу</string>
     <string name="source_blurb_dlna">Медиасервер DLNA / UPnP в вашей сети</string>
-    <string name="source_blurb_jellyfin">Медиатека, которую сервер уже упорядочил, — готово за секунды</string>
+    <string name="source_blurb_jellyfin">Просматривайте медиатеки и сезоны прямо на своём сервере</string>
     <string name="source_blurb_emby">Родственник Jellyfin: войдите, и порядок сервера сохранится</string>
     <string name="source_blurb_plex">Подключение по X-Plex-Token; библиотеки фильмов и сериалов появятся сразу</string>
     <string name="source_uri_label_host">Хост</string>

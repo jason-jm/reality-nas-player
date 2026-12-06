@@ -59,7 +59,7 @@
     <string name="source_blurb_sftp">ไฟล์ผ่าน SSH แบบเข้ารหัส จาก NAS หรือคอมพิวเตอร์ที่เปิด SSH ไว้</string>
     <string name="source_blurb_nfs">โฟลเดอร์ NAS ที่แชร์ผ่าน NFS โดย NAS อนุญาตอุปกรณ์นี้ตามที่อยู่</string>
     <string name="source_blurb_dlna">เซิร์ฟเวอร์สื่อ DLNA / UPnP ในเครือข่ายของคุณ</string>
-    <string name="source_blurb_jellyfin">ใช้คลังสื่อที่เซิร์ฟเวอร์จัดไว้แล้ว พร้อมในไม่กี่วินาที</string>
+    <string name="source_blurb_jellyfin">เลือกดูคลังสื่อและซีซันได้โดยตรงจากเซิร์ฟเวอร์ของคุณ</string>
     <string name="source_blurb_emby">ตระกูลเดียวกับ Jellyfin ลงชื่อเข้าใช้แล้วใช้การจัดหมวดหมู่ของเซิร์ฟเวอร์เอง</string>
     <string name="source_blurb_plex">เชื่อมต่อด้วย X-Plex-Token คลังภาพยนตร์และซีรีส์เข้ามาได้ทันที</string>
     <string name="source_uri_label_host">โฮสต์</string>

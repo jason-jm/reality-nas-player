@@ -58,7 +58,7 @@
     <string name="source_blurb_sftp">Bestanden via SSH, versleuteld – een NAS of elke computer met SSH aan</string>
     <string name="source_blurb_nfs">Een NAS-map gedeeld via NFS – de NAS laat dit apparaat toe op basis van zijn adres</string>
     <string name="source_blurb_dlna">Een DLNA/UPnP-mediaserver in je netwerk</string>
-    <string name="source_blurb_jellyfin">Neem de bibliotheek over die je server al heeft gesorteerd – in seconden klaar</string>
+    <string name="source_blurb_jellyfin">Blader rechtstreeks door de bibliotheken en seizoenen op je server</string>
     <string name="source_blurb_emby">Uit dezelfde familie als Jellyfin; log in en houd de eigen sortering van de server</string>
     <string name="source_blurb_plex">Verbind met een X-Plex-Token; film- en seriebibliotheken komen direct binnen</string>
     <string name="source_uri_label_host">Host</string>

@@ -53,7 +53,7 @@
     <string name="source_blurb_sftp">透過 SSH 存取檔案，全程加密 · NAS 或開了 SSH 的電腦</string>
     <string name="source_blurb_nfs">NAS 用 NFS 分享的資料夾 · 在 NAS 上依 IP 放行這台裝置</string>
     <string name="source_blurb_dlna">區域網路內的 DLNA / UPnP 媒體伺服器</string>
-    <string name="source_blurb_jellyfin">接管伺服器上已整理好的媒體庫，秒級入庫</string>
+    <string name="source_blurb_jellyfin">直接瀏覽伺服器上的媒體庫，進入影集後可依季選集</string>
     <string name="source_blurb_emby">與 Jellyfin 同源；帳號密碼登入，直接沿用伺服器的整理</string>
     <string name="source_blurb_plex">用 X-Plex-Token 連線；電影與影集分區直接入庫</string>
     <string name="source_uri_label_host">主機位址</string>

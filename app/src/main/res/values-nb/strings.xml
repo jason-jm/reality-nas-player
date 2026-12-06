@@ -58,7 +58,7 @@
     <string name="source_blurb_sftp">Filer via SSH, kryptert – en NAS eller en hvilken som helst datamaskin med SSH på</string>
     <string name="source_blurb_nfs">En NAS-mappe delt via NFS – NAS-en slipper inn denne enheten etter adressen</string>
     <string name="source_blurb_dlna">En DLNA-/UPnP-medieserver på nettverket ditt</string>
-    <string name="source_blurb_jellyfin">Hent biblioteket serveren din allerede har sortert – klart på sekunder</string>
+    <string name="source_blurb_jellyfin">Bla gjennom biblioteker og sesonger direkte på serveren din</string>
     <string name="source_blurb_emby">Samme familie som Jellyfin; logg på og behold serverens egen sortering</string>
     <string name="source_blurb_plex">Koble til med en X-Plex-Token; film- og seriebibliotekene kommer rett inn</string>
     <string name="source_uri_label_host">Vert</string>

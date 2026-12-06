@@ -59,7 +59,7 @@
     <string name="source_blurb_sftp">Fail melalui SSH, disulitkan — NAS atau mana-mana komputer yang menghidupkan SSH</string>
     <string name="source_blurb_nfs">Folder NAS yang dikongsi melalui NFS — NAS membenarkan peranti ini mengikut alamatnya</string>
     <string name="source_blurb_dlna">Pelayan media DLNA / UPnP pada rangkaian anda</string>
-    <string name="source_blurb_jellyfin">Gunakan pustaka yang sudah disusun oleh pelayan anda — sedia dalam beberapa saat</string>
+    <string name="source_blurb_jellyfin">Semak imbas pustaka dan musim terus pada pelayan anda</string>
     <string name="source_blurb_emby">Sekeluarga dengan Jellyfin; log masuk dan kekalkan susunan pelayan itu sendiri</string>
     <string name="source_blurb_plex">Sambung dengan X-Plex-Token; pustaka filem dan rancangan terus masuk</string>
     <string name="source_uri_label_host">Hos</string>

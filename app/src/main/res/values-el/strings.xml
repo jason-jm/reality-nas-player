@@ -58,7 +58,7 @@
     <string name="source_blurb_sftp">Αρχεία μέσω SSH, κρυπτογραφημένα — ένα NAS ή οποιοσδήποτε υπολογιστής με ενεργό SSH</string>
     <string name="source_blurb_nfs">Φάκελος NAS κοινόχρηστος μέσω NFS — το NAS δέχεται αυτή τη συσκευή βάσει της διεύθυνσής της</string>
     <string name="source_blurb_dlna">Διακομιστής πολυμέσων DLNA / UPnP στο δίκτυό σας</string>
-    <string name="source_blurb_jellyfin">Πάρτε τη βιβλιοθήκη που ο διακομιστής σας έχει ήδη οργανώσει — έτοιμη σε δευτερόλεπτα</string>
+    <string name="source_blurb_jellyfin">Περιηγηθείτε στις βιβλιοθήκες και τις σεζόν του διακομιστή σας</string>
     <string name="source_blurb_emby">Ίδια οικογένεια με το Jellyfin. Συνδεθείτε και κρατήστε την οργάνωση του διακομιστή</string>
     <string name="source_blurb_plex">Σύνδεση με X-Plex-Token. Οι βιβλιοθήκες ταινιών και σειρών έρχονται απευθείας</string>
     <string name="source_uri_label_host">Διακομιστής</string>

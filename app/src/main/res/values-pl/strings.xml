@@ -58,7 +58,7 @@
     <string name="source_blurb_sftp">Pliki przez SSH, szyfrowane — NAS lub dowolny komputer z włączonym SSH</string>
     <string name="source_blurb_nfs">Folder NAS udostępniony przez NFS — NAS wpuszcza to urządzenie po jego adresie</string>
     <string name="source_blurb_dlna">Serwer multimediów DLNA / UPnP w sieci lokalnej</string>
-    <string name="source_blurb_jellyfin">Biblioteka już uporządkowana przez serwer — gotowa w kilka sekund</string>
+    <string name="source_blurb_jellyfin">Przeglądaj biblioteki i sezony bezpośrednio na swoim serwerze</string>
     <string name="source_blurb_emby">Ta sama rodzina co Jellyfin; zaloguj się i zachowaj porządek z serwera</string>
     <string name="source_blurb_plex">Połączenie przez X-Plex-Token; biblioteki filmów i seriali trafiają od razu</string>
     <string name="source_uri_label_host">Adres hosta</string>

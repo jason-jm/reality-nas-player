@@ -58,7 +58,7 @@
     <string name="source_blurb_sftp">File via SSH, cifrati — un NAS o qualsiasi computer con SSH attivo</string>
     <string name="source_blurb_nfs">Una cartella del NAS condivisa via NFS — il NAS fa entrare questo dispositivo in base al suo indirizzo</string>
     <string name="source_blurb_dlna">Un media server DLNA / UPnP sulla tua rete</string>
-    <string name="source_blurb_jellyfin">Prendi la libreria che il tuo server ha già ordinato — pronta in pochi secondi</string>
+    <string name="source_blurb_jellyfin">Sfoglia le librerie e le stagioni direttamente sul tuo server</string>
     <string name="source_blurb_emby">Della stessa famiglia di Jellyfin; accedi e mantieni l’ordinamento del server</string>
     <string name="source_blurb_plex">Connettiti con un X-Plex-Token; le librerie di film e serie arrivano direttamente</string>
     <string name="source_uri_label_host">Host</string>

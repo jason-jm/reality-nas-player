@@ -48,7 +48,7 @@
     <string name="source_blurb_sftp">通过 SSH 访问文件，全程加密 · NAS 或开了 SSH 的电脑</string>
     <string name="source_blurb_nfs">NAS 用 NFS 共享的文件夹 · 在 NAS 上按 IP 放行这台设备</string>
     <string name="source_blurb_dlna">局域网内的 DLNA / UPnP 媒体服务器</string>
-    <string name="source_blurb_jellyfin">接管服务器上已刮好的媒体库，秒级入库</string>
+    <string name="source_blurb_jellyfin">按服务器已有的媒体库浏览，进入剧集可按季选集</string>
     <string name="source_blurb_emby">与 Jellyfin 同源；账号密码登录，直接沿用服务器的整理</string>
     <string name="source_blurb_plex">用 X-Plex-Token 连接；电影与剧集分区直接入库</string>
     <string name="source_uri_label_host">主机地址</string>

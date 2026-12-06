@@ -52,7 +52,7 @@
     <string name="source_blurb_sftp">Fișiere prin SSH, criptat — un NAS sau orice computer cu SSH activat</string>
     <string name="source_blurb_nfs">Un dosar NAS partajat prin NFS — NAS-ul permite accesul acestui dispozitiv după adresă</string>
     <string name="source_blurb_dlna">Un server media DLNA / UPnP din rețeaua dvs.</string>
-    <string name="source_blurb_jellyfin">Preluați biblioteca deja organizată de server — gata în câteva secunde</string>
+    <string name="source_blurb_jellyfin">Răsfoiește bibliotecile și sezoanele direct pe serverul tău</string>
     <string name="source_blurb_emby">Din aceeași familie cu Jellyfin; conectați-vă și păstrați organizarea serverului</string>
     <string name="source_blurb_plex">Conectați-vă cu un X-Plex-Token; bibliotecile de filme și seriale vin direct</string>
     <string name="source_uri_label_host">Gazdă</string>
