@@ -4,7 +4,7 @@ Kenal pasti filem, susun episod dan mainkan video NAS pada **PICO Space Pro**.
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [日本語](ja.md) · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[Muat turun APK bertandatangan · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[Muat turun APK bertandatangan · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![Reality NAS Player · PICO Space Pro](../showcase/features/en/key-art-landscape.webp)
 
@@ -34,9 +34,11 @@ Fail video yang dikenali termasuk MKV, MP4, M4V, MOV, AVI, WebM, TS, M2TS, MTS, 
 
 ![Format video, sari kata dan audio](../showcase/features/en/05-subtitles-audio.webp)
 
-## Empat pawagam VR
+## Lapan ruang tontonan VR
 
 Ruang rehat angkasa mempunyai lima tempat duduk, termasuk dua di tepi tingkap. Tonton juga pada skrin di pawagam peribadi, dataran kampung atau perkhemahan gurun.
+
+Pawagam Skrin Gergasi · Istana Art Deco · Ruang tamu di tasik pergunungan · Limbungan pelabuhan
 
 ![Empat pawagam VR](../showcase/features/en/06-vr-cinemas.webp)
 
@@ -46,4 +48,4 @@ Pusingkan kepala untuk melihat sekeliling. Pilih stereo sebelah menyebelah atau 
 
 ![Mainkan VR180 dan video 360°](../showcase/features/en/07-panoramic-video.webp)
 
-[Muat turun APK bertandatangan · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[Muat turun APK bertandatangan · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

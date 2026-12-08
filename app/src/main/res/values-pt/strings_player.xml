@@ -133,4 +133,5 @@
     <string name="pc_pano_roll_right">Inclinar dir.</string>
     <string name="pc_pano_level">Nivelar</string>
     <string name="pc_pano_level_hint">Para um horizonte torto: 5° por toque, guardado para este filme</string>
+    <string name="pc_controls_auto_hide">Ocultar automaticamente os controlos de reprodução</string>
 </resources>

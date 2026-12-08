@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [日本語](ja.md) · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[ดาวน์โหลด APK ที่ลงนามแล้ว · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[ดาวน์โหลด APK ที่ลงนามแล้ว · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![Reality NAS Player · PICO Space Pro](../showcase/features/en/key-art-landscape.webp)
 
@@ -34,9 +34,11 @@
 
 ![รูปแบบไฟล์ คำบรรยาย และเสียง](../showcase/features/en/05-subtitles-audio.webp)
 
-## โรงภาพยนตร์ VR สี่แห่ง
+## พื้นที่ชมภาพยนตร์ VR แปดแห่ง
 
 เลานจ์อวกาศมีห้าที่นั่ง รวมที่นั่งริมหน้าต่างสองที่ ยังเลือกชมบนจอในโรงภาพยนตร์ส่วนตัว ลานหมู่บ้าน หรือแคมป์กลางทะเลทรายได้
+
+โรงภาพยนตร์จอยักษ์ · วังอาร์ตเดโค · ห้องนั่งเล่นริมทะเลสาบบนเทือกเขา · อู่ต่อเรือริมท่า
 
 ![โรงภาพยนตร์ VR สี่แห่ง](../showcase/features/en/06-vr-cinemas.webp)
 
@@ -46,4 +48,4 @@
 
 ![เล่นวิดีโอ VR180 และ 360°](../showcase/features/en/07-panoramic-video.webp)
 
-[ดาวน์โหลด APK ที่ลงนามแล้ว · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[ดาวน์โหลด APK ที่ลงนามแล้ว · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

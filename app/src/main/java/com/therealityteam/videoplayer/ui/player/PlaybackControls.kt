@@ -1,10 +1,13 @@
 package com.therealityteam.videoplayer.ui.player
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.annotation.StringRes
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.basicMarquee
 import com.pico.spatial.ui.design.RemovableChip
 import com.pico.spatial.ui.design.ToggleableChip
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -15,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -85,6 +89,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,16 +118,17 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.ToggleIconButton
 import com.pico.spatial.ui.design.ToggleIconButtonDefaults
 import com.pico.spatial.ui.design.VerticalDivider
-import com.pico.spatial.ui.design.menu.Menu
 import com.pico.spatial.ui.design.menu.MenuItem
 import com.pico.spatial.ui.design.menu.MenuItemDefaults
-import com.pico.spatial.ui.design.menu.rememberMenuPositionProvider
 import com.pico.spatial.ui.design.windows.SpatialPopup
 import com.pico.spatial.ui.design.windows.popup.HorizontalPlacement
 import com.pico.spatial.ui.design.windows.popup.VerticalPlacement
 import com.pico.spatial.ui.design.windows.rememberSpatialPopupPositionProvider
 import com.pico.spatial.ui.foundation.haptic.controllerHapticFeedback
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
+import com.pico.spatial.ui.foundation.hover.SpatialHoverEffectGroup
+import com.pico.spatial.ui.foundation.hover.tween as hoverTween
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffectGroup
 import com.pico.spatial.ui.foundation.vibrant.Vibrant
 import com.pico.spatial.ui.foundation.vibrant.withVibrant
 import com.therealityteam.videoplayer.R
@@ -145,6 +151,7 @@ import com.therealityteam.videoplayer.platform.DeepLink
 import com.therealityteam.videoplayer.data.repository.SkipStore
 import com.therealityteam.videoplayer.player.Environment
 import com.therealityteam.videoplayer.player.Environments
+import com.therealityteam.videoplayer.player.SeatDistance
 import com.therealityteam.videoplayer.player.ViewingSeat
 import com.therealityteam.videoplayer.ui.theme.secondaryButtonColors
 import java.util.Locale
@@ -161,11 +168,8 @@ import kotlin.math.roundToInt
 /**
  * Floating playback controls with a full-width timeline and PICO Spatial UI transport buttons.
  *
- * Row 1: the title and the episode … position / length. Row 2: the seek bar, with the chapters and an
- * A–B loop marked on it. Row 3: back | prev · −15s · play/pause · +15s · next … | 字幕轨道 · 字幕设置 ·
- * 音轨 · 音频设置 · 播放列表 · 播放 · 显示 · 更多. Buttons share a hint in the title row; a menu's
- * button is lit while its panel is open and carries a dot while that panel holds something other than
- * its default — a delay, a boost, a loop, a timer — so the bar says what is set without opening it.
+ * The timeline spans the top. The lower row holds transport, time and contextual text, menus,
+ * and the collapse action. The time keeps its place while the smaller line shows a button hint.
  */
 @Composable
 fun PlaybackControls(
@@ -182,6 +186,7 @@ fun PlaybackControls(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onHeightChanged: (Dp) -> Unit = {},
+    menuCaptionClearance: Dp = 0.dp,
     canCollapse: Boolean = false,
 ) {
     val current by vm.current.collectAsState()
@@ -263,30 +268,45 @@ fun PlaybackControls(
     // timer, and that is all a press does: it used to mark the bar as hovered as well, and as this
     // platform never delivers the matching Exit (hover lives in the system process), one touch of the
     // bar kept it up for the rest of the film. A pointer merely RESTING on the bar is still asked to
-    // hold it up (Enter, and a Move with nothing pressed), for the platform that delivers those.
+    // hold it up when its input dispatches Enter and Exit.
     //
-    // Three rows: what is playing, the seek bar end to end (a film's timeline deserves the width —
-    // chapter ticks and fine scrubbing both need it), then the transport at the start and the menus
-    // at the end. Its measured height tells the window how much of its bottom the bar covers.
+    // Measure the whole bar so captions and menus clear the actual two-row layout.
     val geometry = remember { BarGeometry() }
     val hints = rememberPlaybackHintState(current?.id, openBarMenu.value, scrubbing)
-    CompositionLocalProvider(LocalBarGeometry provides geometry, LocalPlaybackHint provides hints) {
+    CompositionLocalProvider(LocalBarGeometry provides geometry, LocalMenuCaptionClearance provides menuCaptionClearance, LocalPlaybackHint provides hints) {
         Column(
             modifier = modifier
                 .onSizeChanged { onHeightChanged(with(density) { it.height.toDp() }) }
                 // The bar's outer edge, for the panels that open above it (see panelLift).
                 .onGloballyPositioned { geometry.barTop = it.boundsInWindow().top }
-                .padding(horizontal = 10.dp, vertical = 4.dp)
-                .pointerInput(Unit) {
+                .padding(horizontal = 10.dp, vertical = controlRowPadding)
+                .pointerInput(vm) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        vm.holdControls(true)
+                        try {
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                            } while (event.changes.any { it.pressed })
+                        } finally {
+                            vm.setControlsHovered(false)
+                            vm.holdControls(false)
+                        }
+                    }
+                }
+                .pointerInput(vm) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             when (event.type) {
                                 PointerEventType.Enter -> vm.setControlsHovered(true)
                                 PointerEventType.Exit -> vm.setControlsHovered(false)
-                                PointerEventType.Move ->
-                                    if (event.changes.any { it.pressed }) vm.touchControls() else vm.setControlsHovered(true)
-                                PointerEventType.Press, PointerEventType.Release -> vm.touchControls()
+                                // PICO can synthesize an unpressed Move at the end of a drag without a later Exit.
+                                PointerEventType.Move -> if (event.changes.any { it.pressed }) vm.touchControls()
+                                PointerEventType.Press, PointerEventType.Release -> {
+                                    vm.setControlsHovered(false)
+                                    vm.touchControls()
+                                }
                                 else -> Unit
                             }
                         }
@@ -295,55 +315,6 @@ fun PlaybackControls(
         ) {
             // The bar leaving the screen takes the pointer off it, whatever Compose last reported.
             DisposableEffect(Unit) { onDispose { vm.setControlsHovered(false) } }
-            // What is playing and where in it: the title and the episode at the start, the time at the end.
-            // The bar is the one piece of the player in front of the picture, so it carries the name.
-            val playing = current
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    val hint by key(hints) { hints.text.collectAsState() }
-                    Text(
-                        text = hint ?: playing?.title?.ifBlank { playing.fileName }.orEmpty(),
-                        style = PicoTheme.typography.titleSmall,
-                        color = PicoTheme.colorScheme.labelPrimary,
-                        maxLines = if (hint == null) 1 else 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val told by vm.told.collectAsState()
-                    val run by vm.numberedRun.collectAsState()
-                    playing?.takeIf { hint == null }?.let { barSubtitle(LocalContext.current, it, told[it.id]?.name, run) }?.let {
-                        Text(
-                            text = it,
-                            style = PicoTheme.typography.bodySmall,
-                            color = PicoTheme.colorScheme.labelSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                // Tabular figures: proportional digits changed the time's width every second, and the
-                // title's ellipsis beside it jittered with them.
-                // …and a tap on it turns what follows the position: the length, the time left, or the
-                // clock it ends at (at the speed it plays) — the last a film's question at 11 pm.
-                val barTime by vm.barTime.collectAsState()
-                val speed by vm.speed.collectAsState()
-                val timeTap = remember { MutableInteractionSource() }
-                Text(
-                    text = barTimeText(LocalContext.current, barTime, shownPosition, shownDuration, speed),
-                    style = PicoTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    color = PicoTheme.colorScheme.labelSecondary,
-                    modifier = Modifier
-                        .padding(start = 10.dp)
-                        .playbackHint(stringResource(R.string.pc_time_toggle))
-                        .clip(RoundedCornerShape(8.dp))
-                        .spatialHoverEffect()
-                        .clickable(interactionSource = timeTap, indication = LocalIndication.current, role = Role.Button) { vm.cycleBarTime() }
-                        .controllerHapticFeedback(interactionSource = timeTap)
-                        .padding(horizontal = 6.dp, vertical = 3.dp),
-                )
-            }
             key(scrub) {
                 PlaybackTimeline(
                     positionMs = shownPosition,
@@ -366,12 +337,10 @@ fun PlaybackControls(
                 horizontalArrangement = Arrangement.spacedBy(BAR_BUTTON_GAP),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                BarButton(
-                    if (canCollapse) R.drawable.ic_chevron_down else R.drawable.ic_pc_back,
-                    stringResource(if (canCollapse) R.string.nav_more_collapse else R.string.pc_back),
-                    onClick = onBack,
-                )
-                BarDivider()
+                if (!canCollapse) {
+                    BarButton(R.drawable.ic_pc_back, stringResource(R.string.pc_back), onClick = onBack)
+                    BarDivider()
+                }
                 BarButton(R.drawable.ic_pc_prev, stringResource(R.string.pc_previous), onClick = { vm.playPrev() }, enabled = hasPrev)
                 // The bar's ±15s take the controller's path: clamped to the film, so a jump past the end
                 // no longer ends it.
@@ -380,10 +349,23 @@ fun PlaybackControls(
                 BarButton(R.drawable.ic_pc_forward, stringResource(R.string.pc_forward_15), onClick = { vm.seekBy(SEEK_STEP) })
                 BarButton(R.drawable.ic_pc_next, stringResource(R.string.pc_next), onClick = { vm.playNext() }, enabled = hasNext)
 
-                Spacer(Modifier.weight(1f))
-                // The transport ends here; what follows chooses and tunes.
-                BarDivider()
-
+                val timeMode by vm.barTime.collectAsState()
+                val speed by vm.speed.collectAsState()
+                val hint by hints.text.collectAsState()
+                val told by vm.told.collectAsState()
+                val numbered by vm.numberedRun.collectAsState()
+                val item = current
+                val itemLabel = item?.let {
+                    listOfNotNull(it.title.ifBlank { it.fileName }, barSubtitle(appContext, it, told[it.id]?.name, numbered))
+                        .distinct().joinToString(" · ")
+                }.orEmpty()
+                PlaybackReadout(
+                    time = barTimeText(appContext, timeMode, shownPosition, shownDuration, speed),
+                    caption = itemLabel,
+                    hint = hint,
+                    onCycleTime = vm::cycleBarTime,
+                    modifier = Modifier.weight(1f),
+                )
                 // The entries: choosing a track and tuning it pull in opposite directions (a list
                 // wants to be long; settings want cards and tiles), so each of subtitles and sound
                 // has a list entry and a settings entry, then the queue (播放列表), how it plays
@@ -417,8 +399,12 @@ fun PlaybackControls(
                     cinemaDim = cinemaDim,
                     environment = environment,
                     shownPlace = vm.placeShown.collectAsState().value,
+                    defaultSpace = vm.defaultViewingSpace.collectAsState().value,
+                    onDefaultSpace = vm::setDefaultViewingSpace,
                     seat = vm.environmentScene.viewingSeat.collectAsState().value,
                     onSeat = vm::setViewingSeat,
+                    distance = vm.environmentScene.seatDistance.collectAsState().value,
+                    onDistance = vm::setSeatDistance,
                     onToggleImmersive = onToggleImmersive,
                     onToggleCinema = onToggleCinema,
                     onSelectEnvironment = onSelectEnvironment,
@@ -437,6 +423,85 @@ fun PlaybackControls(
                     onCancelRoom = vm::cancelRoomChange,
                 )
                 MoreMenu(vm)
+                if (canCollapse || !immersive) {
+                    BarDivider()
+                    BarButton(
+                        R.drawable.ic_chevron_down,
+                        stringResource(if (canCollapse) R.string.nav_more_collapse else R.string.pc_hide_controls),
+                        onClick = {
+                            closeBarMenus()
+                            if (canCollapse) onBack() else vm.dismissControls()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The whole readout cycles the clock. A button hint replaces only the secondary line. */
+@Composable
+private fun PlaybackReadout(
+    time: BarTime, caption: String, hint: String?, onCycleTime: () -> Unit, modifier: Modifier,
+) {
+    val tap = remember { MutableInteractionSource() }
+    val toggle = stringResource(R.string.pc_time_toggle)
+    val timeStyle = PicoTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+    Column(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .playbackHint(toggle)
+            .spatialHoverEffect()
+            .clickable(interactionSource = tap, indication = LocalIndication.current, role = Role.Button, onClickLabel = toggle, onClick = onCycleTime)
+            .controllerHapticFeedback(interactionSource = tap)
+            .semantics { contentDescription = time.full }
+            .padding(horizontal = 6.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+            // Keep the localized end-time wording when it fits. At large type sizes the clock
+            // stays readable in the compact form, while accessibility always speaks the full text.
+            val measurer = rememberTextMeasurer()
+            val label = if (time.compact != time.full &&
+                measurer.measure(time.full, timeStyle, softWrap = false, maxLines = 1).size.width > constraints.maxWidth
+            ) time.compact else time.full
+            Text(
+                label,
+                style = timeStyle,
+                color = PicoTheme.colorScheme.labelPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(Modifier.fillMaxWidth()) {
+            Text(
+                hint ?: caption,
+                style = PicoTheme.typography.bodySmall,
+                color = PicoTheme.colorScheme.labelSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (hint == null) Modifier else Modifier.basicMarquee(initialDelayMillis = 400),
+            )
+            if (hint == null && caption.isNotEmpty()) {
+                LocalPlaybackHint.current?.toolbarLabels?.forEach { (group, label) ->
+                    key(group) {
+                        val responder = remember(group) { group.behavior(SpatialHoverEffectGroup.Behavior.Responder) }
+                        Text(
+                            label, style = PicoTheme.typography.bodySmall, color = PicoTheme.colorScheme.labelPrimary,
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.matchParentSize().clearAndSetSemantics {}
+                                .spatialHoverEffectGroup(responder)
+                                .spatialHoverEffect { hover ->
+                                    animation(hoverTween(durationMillis = 0, delayMillis = if (hover.isActive) 650 else 0)) {
+                                        alpha(if (hover.isActive) 1f else 0f)
+                                    }
+                                }
+                                .background(playbackSurfaceColor),
+                        )
+                    }
+                }
             }
         }
     }
@@ -448,13 +513,13 @@ private val BAR_GLYPH = 22.dp
 /**
  * A bar button: PICO's background-less icon button, as the Toolbar sample builds them. The Toolbar
  * is light system glass, so the glyph is the scheme's primary label (dark), and a disabled one fades
- * by the system's own disabled treatment. The shared title row can show the button's name.
+ * by the system's own disabled treatment. The time readout can also show the button's name.
  */
 @Composable
 private fun BarButton(resId: Int, desc: String, onClick: () -> Unit, enabled: Boolean = true) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.playbackHint(desc, enabled),
+        modifier = Modifier.width(BAR_BUTTON_WIDTH).toolbarButtonHint(desc, enabled),
         enabled = enabled,
         size = IconButtonDefaults.Regular,
         colors = IconButtonDefaults.iconButtonColors(
@@ -472,7 +537,7 @@ private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
     val desc = stringResource(if (isPlaying) R.string.pc_pause else R.string.pc_play)
     IconButton(
         onClick = onClick,
-        modifier = Modifier.playbackHint(desc),
+        modifier = Modifier.toolbarButtonHint(desc),
         size = IconButtonDefaults.Max,
     ) {
         Icon(
@@ -485,7 +550,7 @@ private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun BarDivider() {
-    VerticalDivider(modifier = Modifier.height(28.dp).padding(horizontal = 8.dp))
+    VerticalDivider(modifier = Modifier.height(24.dp).padding(horizontal = 3.dp))
 }
 
 /**
@@ -507,7 +572,7 @@ private fun BarMenuButton(
         ToggleIconButton(
             checked = open,
             onCheckedChange = onOpenChange,
-            modifier = Modifier.playbackHint(desc, enabled),
+            modifier = Modifier.width(BAR_BUTTON_WIDTH).toolbarButtonHint(desc, enabled),
             enabled = enabled,
             size = ToggleIconButtonDefaults.Regular,
             colors = ToggleIconButtonDefaults.toggleIconButtonColors(
@@ -537,11 +602,9 @@ private const val SCRUB_HOOK_HOLD_MS = 6_000L
 
 internal val PLAYBACK_CONTROLS_WIDTH = 1000.dp
 
-/**
- * Between two of the bar's round buttons. At 2dp an open menu's lit button and the highlight of the
- * one beside it, looked at, all but touched — two circles reading as one shape.
- */
-private val BAR_BUTTON_GAP = 6.dp
+/** Square hit targets leave room for the time readout and the trailing collapse button. */
+private val BAR_BUTTON_WIDTH = 48.dp
+private val BAR_BUTTON_GAP = 4.dp
 private val SEEK_TRACK_HALF = 12.dp
 
 /**
@@ -590,28 +653,7 @@ private fun SeekMarks(
     }
 }
 
-/**
- * Every bar menu opens ABOVE its icon and grows leftwards from it. The bar hugs the window's
- * bottom edge, so a menu that dropped below it fell off the screen; and the icons sit at the
- * bar's right end, so growing leftwards keeps even a wide panel inside the window. The
- * negative offset lifts the panel clear of the bar's capsule (a positive one pulls it down).
- */
-@Composable
-private fun barMenuPosition(): androidx.compose.ui.window.PopupPositionProvider {
-    val lift = panelLift()
-    return key(lift) {
-        rememberMenuPositionProvider(
-            horizontalPlacement = HorizontalPlacement.alignEnd(),
-            verticalPlacement = VerticalPlacement.above(offset = -lift),
-        )
-    }
-}
-
-/**
- * Where the bar's top edge and its menu buttons are on screen. A fixed 36dp lift was measured when
- * the bar had only the seek bar above its buttons; with the title and the time over that, a panel
- * came down across the time — hidden just while the sleep timer or a bookmark wants it.
- */
+/** Menu placement follows the measured distance from its button to the top of the timeline. */
 @Stable
 private class BarGeometry {
     var barTop by mutableFloatStateOf(Float.NaN)
@@ -623,10 +665,11 @@ private val LocalBarGeometry = staticCompositionLocalOf { BarGeometry() }
 /** How far above its button a panel sits: past the bar's whole height, and a gap beyond its glass. */
 @Composable
 private fun panelLift(): Dp {
+    val gap = PANEL_GAP + LocalMenuCaptionClearance.current
     val g = LocalBarGeometry.current
     val above = g.buttonTop - g.barTop
-    if (above.isNaN() || above <= 0f) return 36.dp
-    return with(LocalDensity.current) { above.toDp() } + PANEL_GAP
+    if (above.isNaN() || above <= 0f) return gap + 8.dp
+    return with(LocalDensity.current) { above.toDp() } + gap
 }
 
 /**
@@ -635,6 +678,7 @@ private fun panelLift(): Dp {
  * eye — it lands lower than laid out; at 16dp the two read as touching.
  */
 private val PANEL_GAP = 28.dp
+private val LocalMenuCaptionClearance = staticCompositionLocalOf { 0.dp }
 
 /** Keeps the bar on screen while a menu is open: the bar hides only when nothing holds it. */
 @Composable
@@ -665,8 +709,34 @@ fun barMenuOpen(): Boolean = openBarMenu.value != null
  * picture's layer, which takes the click for itself, or in the place round the viewer, which is no window at all
  * (2026-10-23: only a click on the bar shut a panel).
  */
+private var menuDismissedAt = -1_000L
+
 fun closeBarMenus() {
-    openBarMenu.value = null
+    if (openBarMenu.value != null) {
+        menuDismissedAt = android.os.SystemClock.uptimeMillis()
+        openBarMenu.value = null
+    }
+}
+
+/** Back may arrive at the picture, the toolbar, or the space while the same popup is open. */
+internal fun PlaybackViewModel.dismissOpenBarMenu(): Boolean {
+    if (!barMenuOpen()) return false
+    closeBarMenus()
+    showControls()
+    return true
+}
+
+/** A popup and its underlying surface can both receive one press. Window input includes its
+ * down time; the spatial room recognizer only supplies the completed tap. */
+internal fun PlaybackViewModel.onPlaybackSurfaceTap(downAt: Long? = null) {
+    if (dismissOpenBarMenu()) return
+    val now = android.os.SystemClock.uptimeMillis()
+    when {
+        downAt != null && downAt <= menuDismissedAt -> showControls()
+        downAt == null && now - menuDismissedAt < 240L -> showControls()
+        controlsHidden.value -> showControls()
+        else -> dismissControls()
+    }
 }
 
 /** A bar menu's open flag, as a share of [openBarMenu]: opening it closes whichever other one was open. */
@@ -680,7 +750,7 @@ private fun barMenuShown(): MutableState<Boolean> {
             override var value: Boolean
                 get() = openBarMenu.value === me
                 set(v) {
-                    if (v) openBarMenu.value = me else if (openBarMenu.value === me) openBarMenu.value = null
+                    if (v) openBarMenu.value = me else if (openBarMenu.value === me) closeBarMenus()
                 }
             override fun component1(): Boolean = value
             override fun component2(): (Boolean) -> Unit = { value = it }
@@ -709,15 +779,7 @@ private fun OpenOnRequest(name: String, open: () -> Unit) {
  */
 @Composable
 private fun Panel(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val hints = LocalPlaybackHint.current
-    Menu(
-        onDismissRequest = onDismiss,
-        positionProvider = barMenuPosition(),
-        modifier = Modifier.fillMaxWidth(),
-        padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-    ) {
-        CompositionLocalProvider(LocalPlaybackHint provides hints) { content() }
-    }
+    PlaybackMenuSurface(onDismiss, width = 480.dp, scrollContent = true, content = content)
 }
 
 /** A panel's headings, all one role: the label scale in the secondary label colour. */
@@ -797,23 +859,34 @@ private val LIST_MAX_HEIGHT = 520.dp
 
 @Composable
 private fun ListPanel(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    PlaybackMenuSurface(onDismiss, width = LIST_PANEL_WIDTH, scrollContent = false, content = content)
+}
+
+@Composable
+private fun PlaybackMenuSurface(
+    onDismiss: () -> Unit, width: Dp, scrollContent: Boolean, content: @Composable ColumnScope.() -> Unit,
+) {
     val hints = LocalPlaybackHint.current
+    val lift = panelLift()
     SpatialPopup(
         onDismissRequest = onDismiss,
-        modifier = Modifier.width(LIST_PANEL_WIDTH),
-        popupPositionProvider = panelLift().let { lift ->
-            key(lift) {
-                rememberSpatialPopupPositionProvider(
-                    horizontalPlacement = HorizontalPlacement.alignEnd(),
-                    verticalPlacement = VerticalPlacement.above(offset = -lift),
-                )
-            }
+        modifier = Modifier.width(width),
+        popupPositionProvider = key(lift) {
+            rememberSpatialPopupPositionProvider(
+                horizontalPlacement = HorizontalPlacement.alignEnd(),
+                verticalPlacement = VerticalPlacement.above(offset = -lift),
+            )
         },
+        cornerRadius = 24.dp,
+        disableMaterialBackground = true,
         defaultMinWidth = Dp.Unspecified,
         defaultMinHeight = Dp.Unspecified,
     ) {
         CompositionLocalProvider(LocalPlaybackHint provides hints) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), content = content)
+            // Track lists own their bounded scroll areas. Settings panels scroll as a whole.
+            val scrolling = if (scrollContent) Modifier.heightIn(max = 600.dp).verticalScroll(rememberScrollState()) else Modifier
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(playbackSurfaceColor)
+                .then(scrolling).padding(horizontal = 16.dp, vertical = 8.dp), content = content)
         }
     }
 }
@@ -1679,8 +1752,12 @@ private fun DisplayMenu(
     cinemaDim: Boolean,
     environment: Environment?,
     shownPlace: Environment?,
+    defaultSpace: String,
+    onDefaultSpace: (String) -> Unit,
     seat: ViewingSeat,
     onSeat: (Environment, ViewingSeat) -> Unit,
+    distance: SeatDistance,
+    onDistance: (Environment, SeatDistance) -> Unit,
     onToggleImmersive: () -> Unit,
     onToggleCinema: () -> Unit,
     onSelectEnvironment: (Environment?) -> Unit,
@@ -1723,11 +1800,15 @@ private fun DisplayMenu(
             Panel(onDismiss = { show = false; environments = false }) {
                 if (environments) {
                     EnvironmentPage(
-                        current = shownPlace,
+                        current = shownPlace?.takeUnless { it == Environments.darkCinema },
+                        defaultSpace = defaultSpace,
+                        onDefaultSpace = onDefaultSpace,
                         onBack = { environments = false },
                         onSelect = onSelectEnvironment,
                         seat = seat,
                         onSeat = onSeat,
+                        distance = distance,
+                        onDistance = onDistance,
                         dim = dimEnvironment,
                         onDim = onDimEnvironment,
                         viewingLightPercent = viewingLightPercent,
@@ -1743,6 +1824,12 @@ private fun DisplayMenu(
                     )
                     return@Panel
                 }
+                val currentSpaceKey = when (space) {
+                    Space.WINDOW -> "window"
+                    Space.IMMERSIVE -> "immersive"
+                    Space.CINEMA -> "cinema"
+                    Space.ENVIRONMENT -> shownPlace?.id
+                }
                 val viewingSpace: @Composable () -> Unit = {
                     // The stages are mutually exclusive in the ViewModel, so they are one choice here.
                     PanelSection(stringResource(R.string.pc_viewing_space)) {
@@ -1752,7 +1839,7 @@ private fun DisplayMenu(
                             // This tile opens the room picker even when the viewer is already in a room.
                             openPageLabel = { if (it == Space.ENVIRONMENT) ctx.getString(R.string.pc_space_environment) else null },
                             // An environment being shown names itself and shows its picture.
-                            label = { s -> if (s == Space.ENVIRONMENT && environment != null) ctx.getString(environment.label) else ctx.getString(s.label) },
+                            label = { s -> if (s == Space.ENVIRONMENT && environment != null && !cinemaDim) ctx.getString(environment.label) else ctx.getString(s.label) },
                             onSelect = { chosen ->
                                 when (chosen) {
                                     Space.WINDOW -> if (immersive) onToggleImmersive() else if (cinemaDim) onToggleCinema() else if (environment != null) onSelectEnvironment(null)
@@ -1764,8 +1851,16 @@ private fun DisplayMenu(
                                 if (chosen != Space.ENVIRONMENT && chosen != space) show = false
                             },
                         ) { s ->
-                            if (s == Space.ENVIRONMENT && environment != null) TileThumb(environment.thumb) else TileIcon(s.icon)
+                            if (s == Space.ENVIRONMENT && environment != null && !cinemaDim) TileThumb(environment.thumb) else TileIcon(s.icon)
                         }
+                    }
+                    if (cinemaDim && shownPlace == Environments.darkCinema) {
+                        SeatDistanceChoices(distance) { onDistance(shownPlace, it) }
+                    }
+                    if (currentSpaceKey != null && placeLoading == null) {
+                        SettingChip(R.drawable.ic_check, R.string.pc_default_space, R.string.pc_default_space,
+                            on = defaultSpace == currentSpaceKey,
+                            onChange = { onDefaultSpace(if (it) currentSpaceKey else "") })
                     }
                 }
                 if (immersive) {
@@ -1896,15 +1991,19 @@ private fun DisplayMenu(
     }
 }
 
-/** The four rooms in the Places menu. The current room stays selected while a new room loads. */
+/** The rooms in the Places menu. The current room stays selected while a new room loads. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EnvironmentPage(
     current: Environment?,
+    defaultSpace: String,
+    onDefaultSpace: (String) -> Unit,
     onBack: () -> Unit,
     onSelect: (Environment) -> Unit,
     seat: ViewingSeat,
     onSeat: (Environment, ViewingSeat) -> Unit,
+    distance: SeatDistance,
+    onDistance: (Environment, SeatDistance) -> Unit,
     dim: Boolean,
     onDim: (Boolean) -> Unit,
     viewingLightPercent: Int,
@@ -1920,7 +2019,12 @@ private fun EnvironmentPage(
 ) {
     val back = stringResource(R.string.pc_back)
     var choosingSeat by remember(current?.id, loading?.id) { mutableStateOf(false) }
-    Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val header = remember { BringIntoViewRequester() }
+    LaunchedEffect(current?.id, loading?.id) {
+        if (current != null && loading == null) header.bringIntoView()
+    }
+    Row(modifier = Modifier.fillMaxWidth().bringIntoViewRequester(header).padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         IconButton(
             onClick = { if (choosingSeat) choosingSeat = false else onBack() },
             modifier = Modifier.playbackHint(back),
@@ -1942,7 +2046,7 @@ private fun EnvironmentPage(
                 onClick = { onCancelRoom(loading) },
                 size = ButtonDefaults.Small,
             ) { Text(stringResource(R.string.cancel)) }
-        } else if (!choosingSeat && current != null && current.otherChairs.isNotEmpty()) {
+        } else if (!choosingSeat && current != null && current.hasSeatDistances) {
             Button(onClick = { choosingSeat = true }, size = ButtonDefaults.Small) {
                 Text(stringResource(R.string.pc_env_seat))
             }
@@ -1951,10 +2055,11 @@ private fun EnvironmentPage(
     if (choosingSeat && current != null) {
         Column(modifier = Modifier.fillMaxWidth().heightIn(max = LIST_MAX_HEIGHT).verticalScroll(rememberScrollState())
             .selectableGroup().padding(vertical = 8.dp)) {
-            current.seatChoices.forEach { option ->
+            SeatDistanceChoices(distance) { onDistance(current, it) }
+            if (current.seatChoices.size > 1) current.seatChoices.forEach { option ->
                 val chosen = seat == option
                 MenuItem(
-                    title = { Text(stringResource(option.label)) },
+                    title = { Text(stringResource(current.seatLabel(option))) },
                     modifier = Modifier.semantics {
                         role = Role.RadioButton
                         selected = chosen
@@ -1973,6 +2078,10 @@ private fun EnvironmentPage(
         return
     }
     Column(modifier = Modifier.fillMaxWidth().heightIn(max = LIST_MAX_HEIGHT).verticalScroll(rememberScrollState())) {
+        if (current != null && loading == null) {
+            SettingChip(R.drawable.ic_check, R.string.pc_default_space, R.string.pc_default_space,
+                defaultSpace == current.id, { onDefaultSpace(if (it) current.id else "") })
+        }
         Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(TILE_GAP),
@@ -2046,6 +2155,17 @@ private fun EnvironmentPage(
                     setProgress { value -> onViewingLightChange(value.roundToInt().coerceIn(0, 100)); true }
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun SeatDistanceChoices(selected: SeatDistance, onSelect: (SeatDistance) -> Unit) {
+    Text(stringResource(R.string.pc_seat_distance), modifier = Modifier.padding(horizontal = 12.dp))
+    Row(Modifier.fillMaxWidth().selectableGroup().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SeatDistance.entries.forEach { option ->
+            ToggleableChip(label = { Text(stringResource(option.label)) },
+                isToggleOn = selected == option, onClick = { onSelect(option) })
         }
     }
 }
@@ -2644,6 +2764,16 @@ private fun PlaybackMenu(vm: PlaybackViewModel) {
                 }
                 HorizontalDivider()
                 SkipSection(vm, skips)
+                if (!vm.immersive.collectAsState().value) {
+                    HorizontalDivider()
+                    val autoHide by vm.autoHideControls.collectAsState()
+                    val label = stringResource(R.string.pc_controls_auto_hide)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(1f), style = PicoTheme.typography.bodyMedium)
+                        Switch(checked = autoHide, onCheckedChange = vm::setAutoHideControls,
+                            modifier = Modifier.semantics { contentDescription = label })
+                    }
+                }
             }
         }
     }
@@ -3151,19 +3281,21 @@ private fun ChapterStepButton(resId: Int, desc: String, enabled: Boolean, onClic
 
 private const val SEEK_STEP = 15_000L
 
-/** The bar's time: the position, then the length, the time left (−) or the clock it ends at. */
-private fun barTimeText(ctx: android.content.Context, mode: String, position: Long, duration: Long, speed: Float): String {
+private data class BarTime(val full: String, val compact: String = full)
+
+/** The position followed by the length, the time left, or the local time at the end of the film. */
+private fun barTimeText(ctx: android.content.Context, mode: String, position: Long, duration: Long, speed: Float): BarTime {
     val at = formatTime(position)
-    if (duration <= 0) return "$at / ${formatTime(duration)}"
+    if (duration <= 0) return BarTime("$at / ${formatTime(duration)}")
     val left = (duration - position).coerceAtLeast(0)
     return when (mode) {
-        "left" -> "$at / −${formatTime(left)}"
+        "left" -> BarTime("$at / −${formatTime(left)}")
         "ends" -> {
             val clock = android.text.format.DateFormat.getTimeFormat(ctx)
                 .format(java.util.Date(System.currentTimeMillis() + (left / speed.coerceAtLeast(0.1f)).toLong()))
-            "$at · ${ctx.getString(R.string.pc_ends_at, clock)}"
+            BarTime("$at · ${ctx.getString(R.string.pc_ends_at, clock)}", "$at → $clock")
         }
-        else -> "$at / ${formatTime(duration)}"
+        else -> BarTime("$at / ${formatTime(duration)}")
     }
 }
 

@@ -172,6 +172,16 @@
     <string name="env_village_night">마을 광장</string>
     <string name="env_space_lounge">우주 라운지</string>
     <string name="env_desert_camp">사막 캠핑</string>
+    <string name="env_grand_format">대형 스크린 극장</string>
+    <string name="env_deco_palace">아르데코 궁전</string>
+    <string name="env_alpine_lake_house">설산 호숫가 거실</string>
+    <string name="env_harbor_drydock">항구 조선소</string>
+    <string name="seat_lake_windows">호수 쪽 창가</string>
+    <string name="seat_living_area">거실</string>
+    <string name="seat_hearth">벽난로 옆</string>
+    <string name="seat_pontoon">부교</string>
+    <string name="seat_quayside">부두</string>
+    <string name="seat_workshop">작업장 옆</string>
     <string name="env_file">모델 파일</string>
     <string name="pc_space_environment">환경</string>
     <string name="pc_auto">자동</string>

@@ -50,6 +50,7 @@ import com.therealityteam.videoplayer.data.playback.TrackPreference
 import com.therealityteam.videoplayer.player.Environment
 import com.therealityteam.videoplayer.player.EnvironmentScene
 import com.therealityteam.videoplayer.player.Environments
+import com.therealityteam.videoplayer.player.SeatDistance
 import com.therealityteam.videoplayer.player.ViewingSeat
 import com.therealityteam.videoplayer.player.ScreenCaptions
 import com.therealityteam.videoplayer.player.CinemaReflection
@@ -72,6 +73,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import com.therealityteam.videoplayer.data.source.JellyfinPlayback
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.therealityteam.videoplayer.data.repository.SkipStore
 import kotlinx.coroutines.flow.SharingStarted
@@ -199,6 +202,7 @@ class PlaybackViewModel(
         }
         scope.launch {
             manager.state.collect {
+                if (it == PlaybackState.PLAYING) reportServerProgress()
                 if (it == PlaybackState.PAUSED) {
                     saveProgress()
                     captureResumeFrame()
@@ -796,7 +800,8 @@ class PlaybackViewModel(
 
     suspend fun showEnvironment(env: Environment?, reveal: Boolean = true) {
         val seat = env?.savedSeat(settingsRepo.get().environmentSeats[env.id]) ?: ViewingSeat.CENTER
-        environmentScene.show(env, reveal, seat)
+        val distance = SeatDistance.saved(settingsRepo.get().seatDistances[env?.id])
+        environmentScene.show(env, reveal, seat, distance)
     }
 
     /** The picture and its captions move on their existing surface with the room. */
@@ -808,6 +813,16 @@ class PlaybackViewModel(
         val seats = if (seat == ViewingSeat.CENTER) settings.environmentSeats - env.id
             else settings.environmentSeats + (env.id to seat.name)
         settingsRepo.update(settings.copy(environmentSeats = seats))
+    }
+
+    fun setSeatDistance(env: Environment, distance: SeatDistance) {
+        if (env != _environment.value || env != _placeShown.value || _entering.value != null) return
+        if (!environmentScene.moveToSeat(env, environmentScene.viewingSeat.value, distance)) return
+        if (screenPose() != null) ensureScreen()
+        val settings = settingsRepo.get()
+        val choices = if (distance == SeatDistance.STANDARD) settings.seatDistances - env.id
+            else settings.seatDistances + (env.id to distance.name)
+        settingsRepo.update(settings.copy(seatDistances = choices))
     }
 
     /** Only the current request may route the film or report a room-loading failure. */
@@ -830,7 +845,7 @@ class PlaybackViewModel(
 
     /** Whether the film is on the place's screen now, not in the window. */
     val onScreen: StateFlow<Boolean> =
-        combine(_placeShown, _screenPlay) { shown, on -> on && shown?.screen != null }
+        combine(_placeShown, _screenPlay) { shown, on -> shown?.screen != null && (on || shown == Environments.darkCinema) }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
     // 动态氛围光: in a place that takes the film's light (its screen's light baked in zones), the frame on the screen is
@@ -1003,7 +1018,7 @@ class PlaybackViewModel(
 
     /** Where the place's screen stands on the stage, while the film is to play on it. */
     private fun screenPose(): ScreenPose? =
-        _placeShown.value?.takeIf { _screenPlay.value && !_immersive.value }?.screenPose(environmentScene.viewingSeat.value)
+        _placeShown.value?.takeIf { (_screenPlay.value || it == Environments.darkCinema) && !_immersive.value }?.screenPose(environmentScene.viewingSeat.value, environmentScene.seatDistance.value)
 
     // For a thumbnail of an environment (-e aura.env_capture): the picture and the bar step aside.
     private val _capture = MutableStateFlow(false)
@@ -1284,9 +1299,8 @@ class PlaybackViewModel(
         ControllerModel.Intent.BOOST_OFF -> holdBoost(false)
     }
 
-    // Control bar activity: the bar fades after a quiet spell while playing; any pointer
-    // event on the window or the bar wakes it, and an open menu holds it. Touches are
-    // throttled so a hover stream doesn't restart the timer ninety times a second.
+    // Hover and menu activity postpone dismissal while the toolbar is actually present.
+    // A gaze event from its old surface must never reopen a dismissed toolbar.
     private val _controlsTouchedAt = MutableStateFlow(0L)
     val controlsTouchedAt: StateFlow<Long> = _controlsTouchedAt
     private val _controlsHold = MutableStateFlow(0)
@@ -1297,9 +1311,24 @@ class PlaybackViewModel(
         if (now - _controlsTouchedAt.value > 250) _controlsTouchedAt.value = now
     }
 
+    val autoHideControls = settingsRepo.settings.map { it.autoHideControls }
+        .stateIn(scope, SharingStarted.Eagerly, settingsRepo.get().autoHideControls)
+
+    fun setAutoHideControls(enabled: Boolean) {
+        settingsRepo.update(settingsRepo.get().copy(autoHideControls = enabled))
+        touchControls()
+    }
+
+    fun dismissIdleControls(lastTouch: Long) {
+        if (settingsRepo.get().autoHideControls && manager.state.value == PlaybackState.PLAYING &&
+            _controlsTouchedAt.value == lastTouch && _controlsHold.value == 0 && !_controlsHovered.value && !barMenuOpen()
+        ) dismissControls()
+    }
+
     /** Bring the bar up now, whatever was pressed a moment ago — a click, not a hover storm. */
     fun showControls() {
         userActed()
+        _controlsHidden.value = false
         _controlsTouchedAt.value = android.os.SystemClock.elapsedRealtime()
     }
 
@@ -1309,12 +1338,13 @@ class PlaybackViewModel(
     private val _controlsHovered = MutableStateFlow(false)
     val controlsHovered: StateFlow<Boolean> = _controlsHovered
     fun setControlsHovered(hovered: Boolean) {
-        if (_controlsHovered.value != hovered) _controlsHovered.value = hovered
+        if (!hovered || !_controlsHidden.value) _controlsHovered.value = hovered
     }
-    private val _controlsDismissedAt = MutableStateFlow(0L)
-    val controlsDismissedAt: StateFlow<Long> = _controlsDismissedAt
+    private val _controlsHidden = MutableStateFlow(false)
+    val controlsHidden = _controlsHidden.asStateFlow()
     fun dismissControls() {
-        _controlsDismissedAt.value = android.os.SystemClock.elapsedRealtime()
+        _controlsHidden.value = true
+        _controlsHovered.value = false
     }
     fun holdControls(open: Boolean) {
         _controlsHold.value = (_controlsHold.value + if (open) 1 else -1).coerceAtLeast(0)
@@ -2218,6 +2248,7 @@ class PlaybackViewModel(
 
     /** Keep a user's stage change alive across the two UI surfaces. A newer choice supersedes it. */
     private fun changeSpace(change: suspend () -> Unit) {
+        appliedSpaceFor = _current.value?.id
         spaceChange?.cancel()
         cancelEntering()
         spaceChange = scope.launch(start = CoroutineStart.UNDISPATCHED) { change() }
@@ -2266,7 +2297,7 @@ class PlaybackViewModel(
                     setEnvironment(null)
                     if (stageOpen) navigator.closeStage()
                 }
-                _environment.value != null -> setEnvironment(next)
+                _environment.value != null && !_cinemaDim.value -> setEnvironment(next)
                 prepareEnvironment(next) -> {
                     if (_immersive.value || _cinemaDim.value) navigator.closeStage()
                     setEnvironment(next)
@@ -2291,13 +2322,14 @@ class PlaybackViewModel(
     }
 
     fun setCinemaDim(value: Boolean) {
-        _cinemaDim.value = value
         if (value) {
-            _immersive.value = false
             cancelEntering()
+            setEnvironment(Environments.darkCinema)
+        } else if (_environment.value == Environments.darkCinema) {
             leaveEnvironment()
-            routePicture()
         }
+        _cinemaDim.value = value
+        routePicture()
     }
 
     /**
@@ -2327,6 +2359,29 @@ class PlaybackViewModel(
         _placeShown.value = null
         environmentScene.clear()
         routePicture()
+    }
+
+    val defaultViewingSpace = settingsRepo.settings.map { it.defaultViewingSpace }
+        .stateIn(scope, SharingStarted.Eagerly, settingsRepo.get().defaultViewingSpace)
+    private var appliedSpaceFor: String? = null
+
+    fun setDefaultViewingSpace(key: String) {
+        if (key !in setOf("", "window", "cinema", "immersive") && Environments.byId(key) == null) return
+        settingsRepo.update(settingsRepo.get().copy(defaultViewingSpace = key))
+    }
+
+    /** Run once for each title. A manual switch during opening takes precedence. */
+    fun restoreViewingSpace(navigator: SpatialNavigator, itemId: String, explicitRequest: Boolean) {
+        if (appliedSpaceFor == itemId || _current.value?.id != itemId) return
+        appliedSpaceFor = itemId
+        if (explicitRequest) return
+        when (val key = settingsRepo.get().defaultViewingSpace) {
+            "" -> Unit
+            "window" -> if (_immersive.value || _cinemaDim.value || _environment.value != null) returnToWindow(navigator)
+            "cinema" -> if (!_cinemaDim.value) toggleCinema(navigator)
+            "immersive" -> if (!_immersive.value) toggleImmersive(navigator)
+            else -> Environments.byId(key)?.takeIf { _environment.value != it }?.let { selectEnvironment(navigator, it) }
+        }
     }
 
     /** The environment 虚拟环境 opens with: the one chosen last, else the first on offer. */
@@ -2505,12 +2560,14 @@ class PlaybackViewModel(
     // ---- Queue & playback ----------------------------------------------------------------
 
     fun open(item: MediaItem, queue: List<MediaItem> = listOf(item), startMs: Long? = null) {
-        userActed()
+        if (_current.value?.id != item.id) saveProgress()
+        showControls()
         playlist = queue.ifEmpty { listOf(item) }
         startItem(item, overrideStartMs = startMs)
     }
 
     private fun startItem(item: MediaItem, overrideStartMs: Long? = null) {
+        finishServerPlayback()
         val previousPath = _current.value?.path
         if (previousPath != item.path) SharedVideoAccess.release(previousPath)
         autoSkippedIntros.clear()
@@ -2529,8 +2586,9 @@ class PlaybackViewModel(
             subtitleDelayJob?.cancel()
             subtitleDelayJob = null
         }
-        // A segment loop belongs to the file it was set on — clear it when the item changes.
+        // A file's open settings panel and A–B loop end with that file.
         if (item.id != _current.value?.id) {
+            closeBarMenus()
             _repeatA.value = null
             _repeatB.value = null
             (repeatState as MutableStateFlow).value =
@@ -2613,11 +2671,24 @@ class PlaybackViewModel(
         // Where another device left off, taken in before the resume point is chosen — waiting a
         // second and a half at most, so a slow NAS costs the resume point, never the playback.
         sync?.freshen()
-        val start = Resume.decide((repo.get(item.id) ?: item).progress, overrideStartMs)
+        val network = JellyfinPlayback.forItem(sourceRepo.get(item.sourceId), item.path)
+        val remote = if (network != null && overrideStartMs == null) {
+            try {
+                // A quick close and reopen must observe the previous session's last write.
+                withTimeoutOrNull(3_000) { lastServerReport?.join(); network.resume() }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { null }
+        } else null
+        val start = remote ?: withContext(Dispatchers.IO) {
+            Resume.decide(repo.playbackProgress(item), overrideStartMs)
+        }
         // 跳过片头: a file that would start inside the show's opening starts after it — unless the
         // caller asked for a moment of its own (a deep link, a restart from a chosen point).
         val marks = if (overrideStartMs == null) skipStore?.of(SkipStore.keyOf(item)) else null
         val startMs = marks?.startAt(start.positionMs) ?: start.positionMs
+        serverPlayback = network
+        serverStartMs = startMs
+        serverStarted = false
         val skippedIntro = startMs != start.positionMs
         if (skippedIntro) android.util.Log.i("AuraSkip", "intro skipped: ${start.positionMs}ms -> ${startMs}ms in ${item.fileName}")
         _introSkippedTo.value = if (skippedIntro) startMs else null
@@ -3120,6 +3191,11 @@ class PlaybackViewModel(
 
     /** 重看 — the ended item again, from its first frame. */
     fun replay() {
+        val item = _current.value
+        if (item != null && serverPlayback == null) {
+            serverPlayback = JellyfinPlayback.forItem(sourceRepo.get(item.sourceId), item.path)
+            serverStartMs = 0L
+        }
         _finished.value = null
         manager.seekTo(0)
         manager.play()
@@ -3135,7 +3211,10 @@ class PlaybackViewModel(
     private fun markCurrentWatched() {
         val item = _current.value ?: return
         val dur = manager.duration.value
-        if (dur > 0) repo.updateProgress(item.id, dur, dur, watched = true)
+        if (dur > 0) {
+            repo.updateProgress(item.id, dur, dur, watched = true)
+            finishServerPlayback(dur)
+        }
     }
 
     /**
@@ -3826,15 +3905,57 @@ class PlaybackViewModel(
         return com.therealityteam.videoplayer.data.playback.PanoViewport.Look(yaw, pitch, RESUME_VIEW_FOV)
     }
 
+    private var serverPlayback: JellyfinPlayback? = null
+    private var serverStarted = false
+    private var serverStartMs = 0L
+    private var lastServerReport: Job? = null
+
+    private fun queueServerReport(play: JellyfinPlayback, event: JellyfinPlayback.Event, ms: Long, paused: Boolean) {
+        val previous = lastServerReport
+        lastServerReport = scope.launch {
+            previous?.join()
+            if (!play.belongsTo(sourceRepo.get(play.sourceId))) return@launch
+            try { play.report(event, ms, paused) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { android.util.Log.w("AuraJellyfin", "Playback report unavailable: " + e.javaClass.simpleName) }
+        }
+    }
+
+    private fun reportServerProgress() {
+        val play = serverPlayback ?: return
+        val state = manager.state.value
+        if (state != PlaybackState.PLAYING && state != PlaybackState.PAUSED) return
+        if (!serverStarted) {
+            // A pause during preparation can still refer to the engine's preceding file.
+            if (state != PlaybackState.PLAYING) return
+            serverStarted = true
+            queueServerReport(play, JellyfinPlayback.Event.START, serverStartMs, false)
+        } else if (manager.duration.value > 0) {
+            queueServerReport(play, JellyfinPlayback.Event.PROGRESS, manager.position.value, state == PlaybackState.PAUSED)
+        }
+    }
+
+    private fun finishServerPlayback(position: Long = manager.position.value) {
+        val play = serverPlayback ?: return
+        serverPlayback = null
+        if (serverStarted) queueServerReport(play, JellyfinPlayback.Event.STOP, position, true)
+        serverStarted = false
+    }
+
     fun saveProgress() {
         val item = _current.value ?: return
         // A cast's URL is the phone's, often signed for minutes: a position for it is nothing to come back to.
         if (item.sourceId == com.therealityteam.videoplayer.data.cast.CAST_SOURCE) return
         val dur = manager.duration.value
-        if (dur > 0) repo.updateProgress(item.id, manager.position.value, dur)
+        if (dur > 0) {
+            repo.updateProgress(item.id, manager.position.value, dur)
+            reportServerProgress()
+        }
     }
 
     fun close() {
+        finishServerPlayback()
+        appliedSpaceFor = null
         spaceChange?.cancel()
         // A held double speed ends with the player, whatever became of the hand that held it.
         holdBoost(false)

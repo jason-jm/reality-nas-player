@@ -182,6 +182,16 @@
     <string name="env_village_night">Place du village</string>
     <string name="env_space_lounge">Salon spatial</string>
     <string name="env_desert_camp">Camp dans le désert</string>
+    <string name="env_grand_format">Salle grand écran</string>
+    <string name="env_deco_palace">Palais Art déco</string>
+    <string name="env_alpine_lake_house">Salon du lac alpin</string>
+    <string name="env_harbor_drydock">Chantier naval du port</string>
+    <string name="seat_lake_windows">Face au lac</string>
+    <string name="seat_living_area">Coin salon</string>
+    <string name="seat_hearth">Près du feu</string>
+    <string name="seat_pontoon">Ponton flottant</string>
+    <string name="seat_quayside">Sur le quai</string>
+    <string name="seat_workshop">Près de l’atelier</string>
     <string name="env_file">Modèle</string>
     <string name="pc_space_environment">Lieux</string>
     <string name="pc_auto">Auto</string>

@@ -761,7 +761,7 @@ private fun AddSourceDetail(
         else -> uri.isNotBlank() && (!type.needsAccount || user.isNotBlank())
     }
     val saveLabel = stringResource(when {
-        type == SourceType.EMBY && editing?.includeInLibrary != true -> R.string.emby_connect
+        type.hasServerLibraries && editing?.includeInLibrary != true -> R.string.emby_connect
         editing != null -> R.string.sources_save_and_scan
         else -> R.string.sources_add_and_scan
     })
@@ -965,7 +965,7 @@ private fun ConfiguredSourceDetail(
             ) { Text(stringResource(R.string.sources_scan)) }
         },
     ) {
-        if (source.type == SourceType.EMBY) {
+        if (source.type.hasServerLibraries) {
             DetailSwitchRow(title = stringResource(R.string.emby_include), description = stringResource(R.string.emby_mode_hint),
                 checked = source.includeInLibrary, onCheckedChange = onSetIncluded)
         }

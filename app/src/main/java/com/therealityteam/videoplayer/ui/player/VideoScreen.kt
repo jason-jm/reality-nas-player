@@ -135,6 +135,7 @@ import com.therealityteam.videoplayer.player.Environment
 import com.therealityteam.videoplayer.player.Environments
 import com.therealityteam.videoplayer.player.CaptionLook
 import com.therealityteam.videoplayer.player.Screen
+import com.therealityteam.videoplayer.player.SeatDistance
 import com.therealityteam.videoplayer.player.ScreenCaptions
 import com.therealityteam.videoplayer.data.playback.Oversize
 import com.therealityteam.videoplayer.data.playback.PlaybackFailure
@@ -179,37 +180,29 @@ private val VIDEO_DEPTH = 24.dp
  * the panel in both states, and the overlays keep one depth instead of jumping.
  */
 private val OVERLAY_Z = 30.dp
-// The toolbar's transparent hit plane occupies OVERLAY_Z. Keep captions in front of it.
+// Draw soft captions ahead of ordinary film overlays.
 private val CAPTION_Z = OVERLAY_Z + 4.dp
 
-/**
- * Where the Toolbar sits against the window, as SpatialUI 6.1.9 builds it (ToolbarKt / ToolbarDefaults):
- * an Augment on the window's bottom-front edge, its content's bottom 32dp below that edge, wrapped in
- * 12dp of padding. So of a bar whose content is H tall, H + 24 − 32 covers the window's bottom.
- */
+// The shared-window bar hangs below the picture. A cinema uses its separate seat-relative anchor.
 private val TOOLBAR_PADDING = 12.dp
-private val TOOLBAR_DROP = 32.dp
+private val CINEMA_BAR_DROP = 32.dp
+private val NEAR_SCREEN_BAR_DROP = 64.dp
+private val WINDOW_BAR_GAP = 8.dp
 
 /** How far in front of the window's face the bar floats: at 0 the picture was drawn over it (B3110, 2026-10-23). */
 private val BAR_LIFT = 48.dp
 
 /**
- * The bar's content height until it has been measured once — the three rows: title, seek bar,
- * transport (with the 56dp play button). The real figure replaces it on the first layout.
+ * First-frame estimate for the timeline, the 56dp controls row and their vertical padding.
+ * The measured height takes over after layout, including any change in system font size.
  */
-private val BAR_CONTENT_ESTIMATE = 138.dp
-
-/**
- * How far past the bar's top edge the click layer stops. Generous on purpose — a click in the last
- * few dp above the bar not toggling costs nothing; a button under the layer costs the whole bar.
- */
-private val BAR_MARGIN = 16.dp
+private val BAR_CONTENT_ESTIMATE = 126.dp
 
 /**
  * How far the bar comes down while the film plays on a place's screen (在环境的屏幕上播放). The window
  * holds no picture then, yet the bar still hangs from its foot — and from the seat it lay over the
  * lower quarter of the living room's TV (3 m off, its foot 0.6 m up), subtitles and all. The bar keeps
- * the Toolbar's place (TOOLBAR_DROP below the foot) — it was a Toolbar, whose Augment takes no other
+ * the cinema toolbar's place (CINEMA_BAR_DROP below the foot) — it was a Toolbar, whose Augment takes no other
  * offset — so the empty window grows by twice this — the system grows it about its centre — and its foot
  * comes down. Measured from a
  * standing eye: 140dp left the bar's top a degree under the TV's edge; 180dp leaves ~3°. Only for a
@@ -259,6 +252,8 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
     val subtitleOutline by vm.subtitleOutline.collectAsState()
     val subtitleKeepStyles by vm.subtitleKeepStyles.collectAsState()
     val subtitleMenus by vm.subtitleMenus.collectAsState()
+    val subtitleTracks by vm.manager.subtitleTracks.collectAsState()
+    val previewSelectedTrack = subtitleMenus.keepLine && subtitleTracks.any { it.selected }
     // 第二字幕: its cue for this instant, read from the player itself every tenth of a second — the
     // shared position ticks twice a second, and a line half a second late reads as out of sync.
     val secondary by vm.secondary.collectAsState()
@@ -284,29 +279,13 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
     val videoUnsupported by vm.manager.videoUnsupportedLabel.collectAsState()
     val failure by vm.manager.failure.collectAsState()
 
-    // After a quiet spell while playing the bar RESTS (BarPlate): there, but drawn only while the eyes are on it, gone a
-    // couple of seconds after they leave; after BAR_REST_MS of rest it goes altogether. Pause, a menu, a click anywhere
-    // on the bar, or a click on the picture brings it back up and restarts the timer; a pointer the platform reports
-    // RESTING on the bar holds it up for as long as it rests there. A click on the picture while the bar is up dismisses
-    // it at once. [barVisible]: the bar is there (up or resting) — the picture's click layer, the subtitles and the
-    // opening words keep clear of it; [barAwake]: it is up whatever the eyes do.
     val controlsTouchedAt by vm.controlsTouchedAt.collectAsState()
-    val controlsDismissedAt by vm.controlsDismissedAt.collectAsState()
+    val controlsHidden by vm.controlsHidden.collectAsState()
+    val autoHide by vm.autoHideControls.collectAsState()
     val controlsHold by vm.controlsHold.collectAsState()
     val controlsHovered by vm.controlsHovered.collectAsState()
-    var windowBarActive by remember { mutableStateOf(true) }
-    val barVisible = windowBarActive && !immersive
-    var barAwake by remember { mutableStateOf(true) }
-    // The resting toolbar stays mounted for gaze input after its plate has disappeared.
-    // Return a sign to its authored position as soon as that plate finishes fading.
-    var coverBitmapSubtitles by remember { mutableStateOf(true) }
-    LaunchedEffect(barVisible, barAwake, controlsHovered) {
-        if (barVisible && !barAwake && !controlsHovered) delay((REST_FADE_DELAY_MS + REST_FADE_MS).toLong())
-        coverBitmapSubtitles = barVisible && (barAwake || controlsHovered)
-    }
-    // How much of the window's bottom the bar covers, from its measured height: the click layer stops
-    // above it, and the bottom subtitle line clears it. Both were constants sized for a two-row bar,
-    // and the third row (what is playing) put the subtitles over the seek bar.
+    val barVisible = !controlsHidden && !immersive
+    // Only the cinema ornament overlaps its empty host window. The shared-window bar is below the film.
     var barContentHeight by remember { mutableStateOf(BAR_CONTENT_ESTIMATE) }
     // The window's picture waits for the bar: the bar is a window of its own, attached after the player's, and the
     // window's depth settles again once it is — for a moment at the start the picture stood in front of the bar and the
@@ -318,58 +297,22 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
         vm.holdWindowPicture(false)
     }
     DisposableEffect(Unit) { onDispose { vm.holdWindowPicture(false) } }
-    val barCover = (barContentHeight + TOOLBAR_PADDING * 2 - TOOLBAR_DROP).coerceAtLeast(0.dp)
-    LaunchedEffect(immersive, controlsTouchedAt, controlsDismissedAt, controlsHold, controlsHovered, state) {
-        if (immersive) return@LaunchedEffect
-        if (controlsDismissedAt > controlsTouchedAt) {
-            barAwake = false
-            windowBarActive = false
-            return@LaunchedEffect
-        }
-        windowBarActive = true
-        barAwake = true
-        if (state == PlaybackState.PLAYING && controlsHold == 0 && !controlsHovered) {
+    val previewOverhang = playbackPreviewOverhang
+    LaunchedEffect(barVisible, autoHide, controlsTouchedAt, controlsHold, controlsHovered, state) {
+        if (autoHide && barVisible && state == PlaybackState.PLAYING && controlsHold == 0 && !controlsHovered) {
+            val touched = controlsTouchedAt
             delay(BAR_QUIET_MS)
-            barAwake = false
-            delay(BAR_REST_MS)
-            windowBarActive = false
+            vm.dismissIdleControls(touched)
         }
     }
-    // The room of an environment dims while the bar is down or resting (see PlaybackViewModel.environmentDimmed).
-    LaunchedEffect(barVisible, barAwake) { vm.setBarShown(barVisible && barAwake) }
-    // A panel of the bar shuts on a click outside it, and the bar is built again then (barGeneration): a panel is a window
-    // that takes the focus, and the focus did not come back to the bar's own window, whose hover stayed dead until the
-    // bar had gone and come again (2026-10-23). [menuShutAt]: the click that shut a panel is not also the picture's.
+    LaunchedEffect(barVisible) { vm.setBarShown(barVisible) }
+    // Restore spatial hover focus to the ornament after dismissing a separate menu window.
     val menuOpen = barMenuOpen()
     var barGeneration by remember { mutableIntStateOf(0) }
-    val menuShutAt = remember { longArrayOf(0L) }
     var menuWasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(menuOpen) {
-        if (menuOpen) {
-            menuWasOpen = true
-        } else if (menuWasOpen) {
-            menuWasOpen = false
-            menuShutAt[0] = android.os.SystemClock.elapsedRealtime()
-            barGeneration++
-        }
-    }
-    // One click on the picture: up if it was down, down if it was up. It arrives as a short press
-    // on the layer over the picture — the ray reaches that layer because the video entity is
-    // sorted behind the window's 2D content (see ensurePanel). Guarded against a double delivery
-    // all the same, which would toggle it straight back.
-    val lastPictureClick = remember { longArrayOf(0L) }
-    val onPictureClick: () -> Unit = {
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastPictureClick[0] > 300) {
-            lastPictureClick[0] = now
-            when {
-                // With a panel open (or just shut by this same click, as a panel can hear it too) the click shuts the
-                // panel and the bar stays.
-                barMenuOpen() || now - menuShutAt[0] < MENU_SHUT_CLICK_MS -> { closeBarMenus(); vm.showControls() }
-                barVisible && barAwake -> vm.dismissControls()
-                else -> vm.showControls()
-            }
-        }
+        if (!menuOpen && menuWasOpen) barGeneration++
+        menuWasOpen = menuOpen
     }
 
     LaunchedEffect(Unit) {
@@ -384,7 +327,6 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
     // SCREEN_BAR_DROP), and it gets back the size it had — the user's own, if they resized it — when
     // the film leaves the screen. A far screen (the rooftop's, the island's) leaves the bar where it is.
     val context = LocalContext.current
-    val pictureClick by rememberUpdatedState(onPictureClick)
     var accessiblePanel by remember { mutableStateOf<Entity?>(null) }
     var cinemaControls by remember { mutableStateOf<Entity?>(null) }
     LaunchedEffect(accessiblePanel, cinemaControls, state, immersive, onScreen, capture) {
@@ -401,7 +343,12 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
     val density = LocalDensity.current
     val placeShown by vm.placeShown.collectAsState()
     val viewingSeat by vm.environmentScene.viewingSeat.collectAsState()
-    val screenUnderBar = onScreen && placeShown?.screenPose(viewingSeat)?.reachesBar() == true
+    val seatDistance by vm.environmentScene.seatDistance.collectAsState()
+    val cinemaScreen = placeShown?.screenPose(viewingSeat, seatDistance)
+    val screenUnderBar = onScreen && cinemaScreen?.reachesBar() == true
+    // Burned-in captions stay with the film. At a near seat a low screen needs more clearance.
+    val cinemaBarDrop = if (screenUnderBar && seatDistance == SeatDistance.NEAR) NEAR_SCREEN_BAR_DROP else CINEMA_BAR_DROP
+    val barCover = if (onScreen) (barContentHeight + TOOLBAR_PADDING * 2 - cinemaBarDrop - previewOverhang).coerceAtLeast(0.dp) else 0.dp
     var windowSize by remember { mutableStateOf(IntSize.Zero) }
     var grownFrom by remember { mutableStateOf<IntSize?>(null) }
     val ungrow: () -> Unit = {
@@ -438,13 +385,18 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
             onBack()
         }
     }
-    // The system's 返回 (the BACK key, a gamepad's B, a keyboard's Esc) closes the player as its own does. Unheard, it
-    // finished the window under the film: nothing of the app left in the room, the film stalled buffering behind
-    // it with its session still up, and where it was never kept.
-    com.therealityteam.videoplayer.ui.SystemBack(what = "the player closes") { close() }
+    // The movie, toolbar and stage have separate focus. Back follows the visible layers in each.
+    val systemBack = {
+        when {
+            vm.dismissOpenBarMenu() -> Unit
+            immersive || cinemaDim || environment != null -> vm.returnToWindow(navigator)
+            else -> close()
+        }
+    }
+    com.therealityteam.videoplayer.ui.SystemBack(what = "player back", onBack = systemBack)
 
     Box(
-        modifier = Modifier.fillMaxSize().onSizeChanged {
+        modifier = Modifier.fillMaxSize().playbackPictureInput(vm).onSizeChanged {
             if (it != windowSize) android.util.Log.i("AuraScreenBar", "window laid out at ${it.width}x${it.height}")
             windowSize = it
         },
@@ -467,7 +419,7 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                         value = context.getString(vm.manager.state.value.spokenStatus()),
                     ).apply { isAccessibilityElement = true })
                     content.setAccessibilityActions(entity = panel, semanticId = "aura.player.screen") {
-                        onClick(label = context.getString(R.string.screen_toggle_controls)) { pictureClick(); true }
+                        onClick(label = context.getString(R.string.screen_toggle_controls)) { vm.onPlaybackSurfaceTap(); true }
                         customActions = listOf(CustomAccessibilityAction(context.getString(R.string.screen_play_pause)) {
                             vm.manager.toggleFromScreen()
                         })
@@ -501,85 +453,7 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                 },
             )
         }
-        // The layer in front of the video panel that a click on the picture lands on. In Shared
-        // Space it is also where the thumbstick arrives (as scroll: sideways steps the film,
-        // up/down the volume) and where a held trigger asks for double speed. Hovering over the
-        // picture no longer touches the bar — a click does, and it toggles, so a hover that woke
-        // it would undo every dismissal.
-        //
-        // Three things about it were learned the hard way, each on the emulator's ray:
-        //  - It is PAINTED, faintly. This window has no base panel, and the ray is tested
-        //    against what the window paints — the bar's buttons, the video — so a layer that
-        //    paints nothing is nothing to hit and a click on the picture landed on no one. One
-        //    part in 255 of black is invisible over a moving picture; being painted is the point.
-        //  - It is in FRONT of the SpatialView, in this order and at this depth. Painted behind
-        //    it (on the root), the 3D view's region hid it from the ray again.
-        //  - It stops short of the bar. At 30dp it is in front of the Toolbar's plane, and where
-        //    the two overlapped — the window's bottom band while the bar is up — it took the
-        //    bar's clicks and the buttons died. So while the bar is up the layer ends above the
-        //    band, and the band is the bar's; when the bar is down there is no band.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = if (barVisible) barCover + BAR_MARGIN else 0.dp)
-                .offset(z = OVERLAY_Z)
-                .background(Color.Black.copy(alpha = 1f / 255f))
-                .pointerInput(Unit) {
-                    var stick = ControllerModel.State()
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.type == PointerEventType.Scroll) {
-                                val d = event.changes.firstOrNull()?.scrollDelta ?: continue
-                                // A scroll tick is a push; treat it as a stick at full deflection
-                                // for one frame so the model's dead zone and cadence apply.
-                                val (next, intents) = ControllerModel.step(
-                                    stick, x = d.x.coerceIn(-1f, 1f), y = (-d.y).coerceIn(-1f, 1f),
-                                    triggerDown = false, nowMs = android.os.SystemClock.elapsedRealtime(),
-                                )
-                                stick = ControllerModel.step(next, 0f, 0f, false, android.os.SystemClock.elapsedRealtime()).first
-                                intents.forEach(vm::onControllerIntent)
-                            }
-                        }
-                    }
-                }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        // 全景 in the window: a drag looks round it (the picture follows the hand); a
-                        // press that does not move is a click, as anywhere else.
-                        if (vm.panoInWindow) {
-                            var moved = false
-                            var last = down.position
-                            while (true) {
-                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) { if (!moved) onPictureClick(); break }
-                                if (!moved && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
-                                if (moved) {
-                                    val d = change.position - last
-                                    vm.lookPanoBy(d.x / size.width, d.y / size.height)
-                                    change.consume()
-                                }
-                                last = change.position
-                            }
-                            return@awaitEachGesture
-                        }
-                        val released = withTimeoutOrNull(ControllerModel.HOLD_MS) { waitForUpOrCancellation() }
-                        if (released == null) {
-                            vm.holdBoost(true)
-                            // Released, or the layer gone mid-hold: the chosen speed comes back either way.
-                            try {
-                                waitForUpOrCancellation()
-                            } finally {
-                                vm.holdBoost(false)
-                            }
-                        } else {
-                            // A short press on the picture, released where it began: a click.
-                            onPictureClick()
-                        }
-                    }
-                },
-        )
+
         // In Full Space the window's pointer stream stops carrying the stick; the tracking
         // provider carries every button, trigger and thumbstick value instead (and only there —
         // it reports NOT_IN_FULL_SPACE otherwise).
@@ -723,6 +597,7 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
         }
 
         if (onScreen) {
+            val captionLanes = cinemaScreen?.captionLanes(barVisible) ?: 0f..1f
             // A .ass on a place's screen: libass's picture on the film there, in place of its plain lines.
             ass?.let { renderer ->
                 AssScreenFeed(
@@ -730,6 +605,8 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                     captions = vm.screenCaptions,
                     scale = subtitleScale,
                     frameRect = screenFrameRect,
+                    lanes = captionLanes,
+                    preview = subtitleMenus.preview,
                     videoAspect = videoAspect,
                     playing = state == PlaybackState.PLAYING,
                     clockMs = { vm.manager.positionNow() - currentSubtitleDelay },
@@ -748,8 +625,10 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                     keepStyles = subtitleKeepStyles,
                     preview = subtitleMenus.preview,
                     frameRect = screenFrameRect,
+                    lanes = captionLanes,
+                    columns = cinemaScreen?.captionColumns() ?: 0f..1f,
                 ),
-                keepLine = subtitleMenus.keepLine && ass == null,
+                keepLine = previewSelectedTrack && ass == null,
                 secondLine = secondaryLine,
             )
         } else if (immersive) {
@@ -770,7 +649,7 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                     keepStyles = subtitleKeepStyles,
                     preview = subtitleMenus.preview,
                 ),
-                keepLine = subtitleMenus.keepLine,
+                keepLine = previewSelectedTrack,
                 secondLine = secondaryLine,
             )
         } else {
@@ -783,7 +662,6 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                     frameRect = frameRect,
                     playing = state == PlaybackState.PLAYING,
                     clockMs = { vm.manager.positionNow() - currentSubtitleDelay },
-                    lift = if (barVisible) (barCover + SUBTITLE_BAR_GAP - ASS_REST_BOTTOM).coerceAtLeast(0.dp) else 0.dp,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -793,16 +671,13 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                 scale = subtitleScale,
                 raiseDp = WINDOW_HEIGHT_DP * subtitleRaise,
                 style = subtitleStyle,
-                barVisible = barVisible,
-                coverBitmaps = coverBitmapSubtitles,
-                barClearance = barCover + SUBTITLE_BAR_GAP,
                 font = subtitleFont,
                 color = subtitleColor,
                 outlineDp = subtitleOutline,
                 keepStyles = subtitleKeepStyles,
-                preview = subtitleMenus.preview,
+                // The window menu leaves the lower caption lane open.
                 // libass's line is up already: no sample line in a quiet stretch.
-                keepLine = subtitleMenus.keepLine && !assShown,
+                keepLine = previewSelectedTrack && !assShown,
                 secondLine = secondaryLine,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -811,7 +686,7 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
         // 截图 says where it is: "正在截图…" with the system spinner for as long as the frame is decoded
         // again (seconds, over a share), then saved or failed for a moment — in the top stack below,
         // so it no longer lands on the 续看 prompt. (Not the system snackbar: it opens 80dp above
-        // the window's bottom edge, which this three-row bar covers while it is up.)
+        // the window's bottom edge, which the open bar covers.)
         val snapshotting by vm.snapshotting.collectAsState()
         val snapshotNotice by vm.snapshotNotice.collectAsState()
         var snapshotOutcome by remember { mutableStateOf<PlaybackViewModel.SnapshotStatus?>(null) }
@@ -1130,6 +1005,13 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
             }
         }
 
+        LaunchedEffect(current?.id, panoSettled, state, spaceReq) {
+            val id = current?.id ?: return@LaunchedEffect
+            if (panoSettled == id && (state == PlaybackState.PLAYING || state == PlaybackState.PAUSED)) {
+                vm.restoreViewingSpace(navigator, id, spaceReq != null || (pano != null && vm.panoAutoImmersive))
+            }
+        }
+
         // Automation (-e aura.pano guess:accept | guess:dismiss): answer 全景播放 / 不是 a few seconds after it is asked.
         val guessNow by vm.panoGuess.collectAsState()
         val guessReq by com.therealityteam.videoplayer.platform.DeepLink.panoRequest.collectAsState()
@@ -1215,7 +1097,6 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
             com.therealityteam.videoplayer.platform.DeepLink.frameStepRequest.value = null
         }
         val trackReq by com.therealityteam.videoplayer.platform.DeepLink.trackRequest.collectAsState()
-        val subtitleTracks by vm.manager.subtitleTracks.collectAsState()
         val audioTracks by vm.manager.audioTracks.collectAsState()
         LaunchedEffect(trackReq, state, subtitleTracks.size, audioTracks.size) {
             val wanted = trackReq ?: return@LaunchedEffect
@@ -1317,24 +1198,21 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
             com.therealityteam.videoplayer.platform.DeepLink.envCaptureRequest.value = null
         }
 
-        // The playback bar: an Augment of this (main) window where SpatialUI's Toolbar would put it — on its bottom-front
-        // edge, TOOLBAR_DROP below it in TOOLBAR_PADDING — composed only while there (up or resting; the ornament has no
-        // hide switch). Not the Toolbar itself: its window carries a glass of its own, which no hover effect can fade, so
-        // a resting bar left an empty pane behind (BarPlate draws the bar's plate, inside its fade). An Augment of no
-        // material sorted behind the picture where the Toolbar's layer sat in front of it; BAR_LIFT brings it forward.
+        // Dispose the ornament and its gaze target together. BAR_LIFT keeps the active controls in
+        // front of the film; the released area is free for subtitles until the viewer taps again.
         if (barVisible && !capture) key(barGeneration) {
             Augment(
                 anchor = NormalizedPoint3D.BottomFront,
-                alignment = AugmentContentAlignment.BottomCenter,
-                offset = DpOffset3D(0.dp, TOOLBAR_DROP, BAR_LIFT),
+                alignment = if (onScreen) AugmentContentAlignment.BottomCenter else AugmentContentAlignment.TopCenter,
+                offset = DpOffset3D(0.dp, if (onScreen) cinemaBarDrop else WINDOW_BAR_GAP - previewOverhang, BAR_LIFT),
                 enableMaterialBackground = false,
                 // As the Toolbar's: the bar takes the focus while it is up, and 返回 lands on it.
                 focusable = true,
             ) {
                 Box(modifier = Modifier.padding(TOOLBAR_PADDING)) {
                     // The bar is a window of its own and takes the focus while it is up: 返回 lands here then.
-                    com.therealityteam.videoplayer.ui.SystemBack(what = "the player closes (from its bar)") { close() }
-                    BarPlate(awake = barAwake) {
+                    com.therealityteam.videoplayer.ui.SystemBack(what = "player back from its bar", onBack = systemBack)
+                    BarPlate() {
                         PlaybackControls(
                             vm = vm,
                             isPlaying = state == PlaybackState.PLAYING || (state == PlaybackState.PREPARING && playingIntent && firstFrame),
@@ -1347,6 +1225,7 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                             onToggleCinema = { vm.toggleCinema(navigator) },
                             onSelectEnvironment = selectEnvironment,
                             onBack = close,
+                            menuCaptionClearance = if (onScreen) 0.dp else (with(density) { windowSize.height.toDp() } * 0.20f),
                             onHeightChanged = { barContentHeight = it; barLaidOut = true },
                             modifier = Modifier.width(PLAYBACK_CONTROLS_WIDTH),
                         )
@@ -1357,14 +1236,77 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
     }
 }
 
-/** How long the bar stays up after the last touch while the film plays, before it rests (BarPlate). */
+/** Receive film taps at the window root, including hits on a caption or the paused-film overlay.
+ * Children get the Main pass first, so pressing a button never toggles the picture underneath. */
+private fun Modifier.playbackPictureInput(vm: PlaybackViewModel): Modifier = this
+    .pointerInput(vm) {
+        var stick = ControllerModel.State()
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Scroll) {
+                    val d = event.changes.firstOrNull()?.scrollDelta ?: continue
+                    // A scroll tick is a push; treat it as a stick at full deflection
+                    // for one frame so the model's dead zone and cadence apply.
+                    val (next, intents) = ControllerModel.step(
+                        stick, x = d.x.coerceIn(-1f, 1f), y = (-d.y).coerceIn(-1f, 1f),
+                        triggerDown = false, nowMs = android.os.SystemClock.elapsedRealtime(),
+                    )
+                    stick = ControllerModel.step(next, 0f, 0f, false, android.os.SystemClock.elapsedRealtime()).first
+                    intents.forEach(vm::onControllerIntent)
+                }
+            }
+        }
+    }
+    .pointerInput(vm) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            // 全景 in the window: a drag looks round it (the picture follows the hand); a
+            // press that does not move is a click, as anywhere else.
+            if (vm.panoInWindow) {
+                var moved = false
+                var last = down.position
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.isConsumed) break
+                    if (!change.pressed) {
+                        if (!moved) vm.onPlaybackSurfaceTap(down.uptimeMillis)
+                        break
+                    }
+                    if (!moved && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                    if (moved) {
+                        val d = change.position - last
+                        vm.lookPanoBy(d.x / size.width, d.y / size.height)
+                        change.consume()
+                    }
+                    last = change.position
+                }
+                return@awaitEachGesture
+            }
+            val finished = withTimeoutOrNull(ControllerModel.HOLD_MS) {
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.isConsumed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                    if (!change.pressed) {
+                        vm.onPlaybackSurfaceTap(down.uptimeMillis)
+                        break
+                    }
+                }
+                true
+            }
+            if (finished == null) {
+                vm.holdBoost(true)
+                try {
+                    waitForUpOrCancellation()
+                } finally {
+                    vm.holdBoost(false)
+                }
+            }
+        }
+    }
+
 private const val BAR_QUIET_MS = 3_000L
 
-/** How long the bar rests — shown while looked at — before it goes altogether, and the subtitles come down. */
-private const val BAR_REST_MS = 60_000L
-
-/** A click on the picture this soon after a panel of the bar shut is the click that shut it. */
-private const val MENU_SHUT_CLICK_MS = 400L
 
 /** How long the window's picture waits after the bar has laid out, and at most if the bar never does. */
 private const val BAR_SETTLE_MS = 300L
@@ -2079,13 +2021,8 @@ private fun formatClock(ms: Long): String {
  * weights, slants, relative sizes) carried through as spans, the user's typeface and colour
  * underneath, and the chosen look: a soft edge and shadow (阴影, the default), on a box, or
  * outlined with a real stroke of the chosen thickness. Bitmap cues (PGS / VobSub) draw as images.
- * While a 字幕 menu is open ([preview]) the bottom lane moves to the top, clear of its panel, and
- * with the settings open ([keepLine]) a quiet stretch keeps the last line — or a sample — up.
- *
- * 2D content renders on the BACK face of its layout box — the window plane — while the
- * video's SpatialView panel floats in front of it, hiding anything drawn there. offset(z)
- * lifts the subtitles past the panel (see [OVERLAY_Z]); the bar's clearance keeps them off
- * the Toolbar while it shows.
+ * Opening subtitle settings keeps a sample in the same lane. The window's toolbar sits outside the
+ * picture, and its menus leave the lower caption area available. [CAPTION_Z] puts text above the video.
  */
 @Composable
 private fun SubtitleOverlay(
@@ -2095,19 +2032,14 @@ private fun SubtitleOverlay(
     modifier: Modifier = Modifier,
     raiseDp: Dp = 0.dp,
     style: SubtitleStyle = SubtitleStyle.NONE,
-    barVisible: Boolean = true,
-    coverBitmaps: Boolean = barVisible,
-    barClearance: Dp = 84.dp,
     font: SubtitleFont = SubtitleFont.DEFAULT,
     color: SubtitleColor = SubtitleColor.WHITE,
     outlineDp: Int = 2,
     keepStyles: Boolean = true,
-    preview: Boolean = false,
     keepLine: Boolean = false,
     secondLine: String? = null,
 ) {
-    // Clear the bar while it shows — by what it actually covers — and settle lower once it has faded.
-    val bottom by animateDpAsState(if (barVisible) barClearance else 28.dp, label = "subtitleBottom")
+    val bottom = 28.dp
     val shown = rememberShownCues(cues, keepLine, secondLine)
     if (shown.isEmpty()) return
     Box(modifier = modifier.offset(z = CAPTION_Z)) {
@@ -2117,8 +2049,7 @@ private fun SubtitleOverlay(
                 clipRect {
                     for (cue in pictures) {
                         val image = cue.bitmap ?: continue
-                        val rect = cue.pictureBounds(frameRect, size.width, size.height, scale, raiseDp.toPx(), preview,
-                            coveredBottom = if (coverBitmaps) bottom.toPx() else 0f) ?: continue
+                        val rect = cue.pictureBounds(frameRect, size.width, size.height, scale, raiseDp.toPx(), preview = false, coveredBottom = 0f) ?: continue
                         drawImage(
                             image.asImageBitmap(),
                             dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
@@ -2129,8 +2060,7 @@ private fun SubtitleOverlay(
                 }
             }
         }
-        // While a 字幕 panel is up — over the bottom of the picture — its bottom lane joins the top one.
-        lines.groupBy { if (preview && it.placement == CuePlacement.BOTTOM) CuePlacement.TOP else it.placement }.forEach { (lane, group) ->
+        lines.groupBy { it.placement }.forEach { (lane, group) ->
             val (alignment, padding) = when (lane) {
                 CuePlacement.TOP -> Alignment.TopCenter to PaddingValues(top = 36.dp, start = 48.dp, end = 48.dp)
                 CuePlacement.MIDDLE -> Alignment.Center to PaddingValues(start = 48.dp, end = 48.dp)
@@ -2146,12 +2076,7 @@ private fun SubtitleOverlay(
     }
 }
 
-/**
- * A fansub's .ass as libass drew it ([AssRenderer]), laid over the picture where its whole frame
- * lies in the window ([frameRect]) and drawn for the moment each frame shows — every frame while
- * it plays (an opening's karaoke moves with the song), now and then while paused. libass draws at
- * the frame's size, no wider than [MAX_ASS_WIDTH]. While the bar is up the picture's bottom lines
- * would sit under it: the layer rises by [lift], as [SubtitleOverlay]'s lines do, and settles back.
+/** Draw the authored ASS frame in its original position, including signs and positioned dialogue.
  */
 @Composable
 private fun AssOverlay(
@@ -2159,10 +2084,8 @@ private fun AssOverlay(
     frameRect: FrameRect,
     playing: Boolean,
     clockMs: () -> Long,
-    lift: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val rise by animateDpAsState(lift, label = "assLift")
     BoxWithConstraints(modifier.offset(z = CAPTION_Z)) {
         val windowW = constraints.maxWidth.toFloat()
         val windowH = constraints.maxHeight.toFloat()
@@ -2180,7 +2103,6 @@ private fun AssOverlay(
             }
         }
         val frame by renderer.frame.collectAsState()
-        val risePx = with(LocalDensity.current) { rise.toPx() }
         Canvas(Modifier.fillMaxSize()) {
             val f = frame ?: return@Canvas
             val sx = frameW / f.frameWidth
@@ -2189,7 +2111,7 @@ private fun AssOverlay(
                 image = f.bitmap.asImageBitmap(),
                 dstOffset = IntOffset(
                     (windowW * frameRect.left + f.x * sx).roundToInt(),
-                    (windowH * frameRect.top + f.y * sy - risePx).roundToInt(),
+                    (windowH * frameRect.top + f.y * sy).roundToInt(),
                 ),
                 dstSize = IntSize((f.bitmap.width * sx).roundToInt(), (f.bitmap.height * sy).roundToInt()),
                 filterQuality = FilterQuality.Medium,
@@ -2210,6 +2132,8 @@ private fun AssScreenFeed(
     captions: ScreenCaptions,
     scale: Float,
     frameRect: FrameRect,
+    lanes: ClosedFloatingPointRange<Float>,
+    preview: Boolean,
     videoAspect: Float,
     playing: Boolean,
     clockMs: () -> Long,
@@ -2228,11 +2152,21 @@ private fun AssScreenFeed(
             renderer.renderAt(clock())
         }
     }
-    val rect by rememberUpdatedState(frameRect)
-    LaunchedEffect(renderer, captions) {
+    LaunchedEffect(renderer, captions, frameRect, lanes, preview) {
         renderer.frame.collect { f ->
-            val r = rect
-            captions.showAss(f?.bitmap, f?.x ?: 0, f?.y ?: 0, f?.frameWidth ?: 0, f?.frameHeight ?: 0, r.left, r.top, r.width, r.height)
+            if (f == null) {
+                captions.clearAss()
+                return@collect
+            }
+            // Shift a compact dialogue band as one image. Full-frame typesetting and signs keep their placement.
+            val top = frameRect.top + frameRect.height * f.y / f.frameHeight
+            val height = frameRect.height * f.bitmap.height / f.frameHeight
+            val dialogue = f.y >= f.frameHeight * 0.55f && height < 0.35f
+            val placed = if (dialogue) {
+                (if (preview) lanes.start + 0.025f else top).coerceIn(lanes.start, (lanes.endInclusive - height).coerceAtLeast(lanes.start))
+            } else top
+            captions.showAss(f.bitmap, f.x, f.y, f.frameWidth, f.frameHeight, frameRect.left,
+                frameRect.top + placed - top, frameRect.width, frameRect.height)
         }
     }
     DisposableEffect(renderer, captions) { onDispose { captions.clearAss() } }
@@ -2247,8 +2181,6 @@ private const val ASS_SCREEN_FPS = 15
 private const val MAX_ASS_WIDTH = 1920f
 /** How often a paused film's subtitles are drawn again: a seek, a delay changed. */
 private const val ASS_PAUSED_DRAW_MS = 200L
-/** Where a picture's bottom line rests with no bar, as [SubtitleOverlay]'s does: what the bar's clearance is measured from. */
-private val ASS_REST_BOTTOM = 28.dp
 
 /**
  * The lines to show now: the cues; or, in a quiet stretch while the settings are open ([keepLine]),

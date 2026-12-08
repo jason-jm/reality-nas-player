@@ -4,7 +4,7 @@ Identifiera filmer, ordna avsnitt och spela upp NAS-video på **PICO Space Pro**
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [日本語](ja.md) · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[Hämta signerad APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[Hämta signerad APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![Reality NAS Player · PICO Space Pro](../showcase/features/en/key-art-landscape.webp)
 
@@ -34,9 +34,11 @@ Videofiler som känns igen omfattar MKV, MP4, M4V, MOV, AVI, WebM, TS, M2TS, MTS
 
 ![Videoformat, undertexter och ljudspår](../showcase/features/en/05-subtitles-audio.webp)
 
-## Fyra VR-biografer
+## Åtta miljöer för film i VR
 
 Rymdloungen har fem platser, varav två vid fönstren. Du kan även se filmen i en privat biograf, på bytorget eller i ökenlägret.
+
+Stora biosalongen · Art déco-palatset · Vardagsrummet vid alpsjön · Hamnvarvet
 
 ![Fyra VR-biografer](../showcase/features/en/06-vr-cinemas.webp)
 
@@ -46,4 +48,4 @@ Vrid huvudet för att se dig omkring. Välj stereo sida vid sida eller över/und
 
 ![Spela VR180 och 360°](../showcase/features/en/07-panoramic-video.webp)
 
-[Hämta signerad APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[Hämta signerad APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

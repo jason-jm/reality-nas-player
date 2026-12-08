@@ -52,7 +52,7 @@ class JellyfinCatalog(
         }
         val next = page.next(start)
         val unique = page.items.filterNot { it.id in seen }.distinctBy { it.id }
-        if (unique.isEmpty() && page.rawCount > 0 && next != null)
+        if (unique.isEmpty() && page.items.isNotEmpty() && next != null)
             throw SourceException(SourceFault.SERVER, "The media server repeated a page")
         return Results(unique, next)
     }

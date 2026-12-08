@@ -95,6 +95,7 @@ import com.therealityteam.videoplayer.ui.library.LibraryNavState
 import com.therealityteam.videoplayer.ui.library.LibraryTaskProgress
 import com.therealityteam.videoplayer.ui.library.LibraryViewModel
 import com.therealityteam.videoplayer.ui.library.ServerCatalogRoute
+import com.therealityteam.videoplayer.ui.library.ServerLibraryFilter
 import com.therealityteam.videoplayer.ui.library.ServerCatalogScreen
 import com.therealityteam.videoplayer.ui.common.DetailActionRow
 import com.therealityteam.videoplayer.data.source.JellyfinClient
@@ -1075,7 +1076,7 @@ private fun AuraAppContent() {
     LaunchedEffect(surpriseRequest, canSurprise) {
         if (surpriseRequest && canSurprise) { surpriseRequest = false; surprise() }
     }
-    val catalogLinks = onlineSources.filter { searching || (it.directEmby && view == LibSection.ALL) || (!it.directEmby && view == LibSection.TV) }
+    val catalogLinks = onlineSources.filter { searching || (view == LibSection.ALL) || (!it.directEmby && view == LibSection.TV) }
     val hasHeader = catalogLinks.isNotEmpty() || searchPeople.isNotEmpty() || resume.isNotEmpty() || recent.isNotEmpty() || because != null
     // 字母索引 beside a long wall in title order — not a search's answer, nor 历史's own order.
     val titleIndex = remember(shown, sort, searching, view) {
@@ -1315,7 +1316,10 @@ private fun AuraAppContent() {
                         {
                             Column {
                                 catalogLinks.forEach { source ->
-                                    DetailActionRow(
+                                    if (!searching && view == LibSection.ALL) key(source.id, source.uri, source.username, source.password) {
+                                        ServerLibraryFilter(source) { serverRoute = ServerCatalogRoute(source.id, library = it) }
+                                    }
+                                    if (searching || view != LibSection.ALL || source.directEmby) DetailActionRow(
                                         title = when {
                                             searching -> stringResource(R.string.catalog_search_on, source.name)
                                             source.directEmby -> source.name

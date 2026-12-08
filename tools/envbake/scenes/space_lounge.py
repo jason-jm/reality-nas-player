@@ -664,7 +664,10 @@ box("hall_screen_panel", (0, HALL_Y1 - 0.06, SCREEN_FOOT + SCREEN_H / 2), (SX, 0
 box("hall_screen_face", (0, SCREEN_FACE_Y + 0.01, SCREEN_FOOT + SCREEN_H / 2), (SCREEN_W, 0.02, SCREEN_H), M["screen"])
 box("hall_console", (0, HALL_Y1 - 0.4, 0.22), (5.2, 0.55, 0.44), M["wall"], bevel=0.02, segs=2)
 box("hall_console_led", (0, HALL_Y1 - 0.69, 0.012), (5.1, 0.02, 0.012), M["led"])
-area_light("console_line", (0, HALL_Y1 - 0.72, 0.02), (5.0, 0.04), Vector((0, -0.3, -1)), WARM, 30.0, house, along=(1, 0, 0))
+# aimed() aligns the lamp's local Y with the console. Keep the long edge there so the
+# warm pool stays at the plinth, especially at a grazing angle from the central seats.
+area_light("console_line", (0, HALL_Y1 - 0.70, 0.045), (0.10, 4.95),
+           Vector((0, -0.15, -1)), WARM, 0.8, house, along=(1, 0, 0))
 # the rear wall: a closed sliding door in a bronze frame lined with light, a lamp either side
 back = end_block("room_rearwall", HALL_Y0, HALL_Y0 - 3.0)
 box("hall_rear_door_l", (-0.52, HALL_Y0 + 0.03, 1.3), (1.02, 0.04, 2.6), M["frame"], bevel=0.01, segs=1)

@@ -51,6 +51,8 @@ data class CaptionLook(
     val preview: Boolean,
     /** A flat film's frame on this face. The panorama's head-following caption panel has no film frame. */
     val frameRect: FrameRect? = null,
+    val lanes: ClosedFloatingPointRange<Float> = 0f..1f,
+    val columns: ClosedFloatingPointRange<Float> = 0f..1f,
 )
 
 /**
@@ -103,7 +105,11 @@ class ScreenCaptions(private val scope: CoroutineScope) {
      */
     fun fit(width: Float, height: Float, distance: Float) {
         val degrees = Math.toDegrees(2.0 * kotlin.math.atan2(width / 2.0, distance.toDouble())).toFloat()
-        val wanted = (REFERENCE_DEGREES / degrees.coerceAtLeast(1f)).coerceIn(1f, MAX_BOOST)
+        val wanted = if (degrees > 74f) {
+            (2f * distance / width * kotlin.math.tan(Math.toRadians(74.0 / 2)).toFloat()).coerceAtLeast(0.25f)
+        } else {
+            (REFERENCE_DEGREES / degrees.coerceAtLeast(1f)).coerceIn(1f, MAX_BOOST)
+        }
         if (width == faceW && height == faceH && wanted == boost) return
         faceW = width
         faceH = height
@@ -276,6 +282,9 @@ internal object CaptionPainter {
         val k = FACE_PX / WINDOW_DP
         val kt = k * boost
         val faceHeight = FACE_PX / aspect
+        val safeTop = look.lanes.start * faceHeight
+        val safeBottom = look.lanes.endInclusive * faceHeight
+        fun fitLane(top: Float, height: Float) = top.coerceIn(safeTop, (safeBottom - height).coerceAtLeast(safeTop))
         val laneWidth = FACE_PX - 2 * LANE_SIDE_DP * k
         val pictures = mutableListOf<Pair<Bitmap, RectF>>()
         val frame = look.frameRect
@@ -287,7 +296,16 @@ internal object CaptionPainter {
             if (image == null || bounds == null) {
                 laneCues.add(cue)
             } else {
-                val rect = RectF(bounds.left, bounds.top, bounds.left + bounds.width, bounds.top + bounds.height)
+                val limitedWidth = look.columns.start > 0f || look.columns.endInclusive < 1f
+                val leftEdge = look.columns.start * FACE_PX
+                val rightEdge = look.columns.endInclusive * FACE_PX
+                val scale = if (limitedWidth) minOf(1f, (rightEdge - leftEdge) / bounds.width.coerceAtLeast(1f),
+                    (safeBottom - safeTop) / bounds.height.coerceAtLeast(1f)) else 1f
+                val width = bounds.width * scale
+                val height = bounds.height * scale
+                val left = if (limitedWidth) bounds.left.coerceIn(leftEdge, (rightEdge - width).coerceAtLeast(leftEdge)) else bounds.left
+                val top = if (look.lanes.start == 0f && look.lanes.endInclusive == 1f) bounds.top else fitLane(bounds.top, height)
+                val rect = RectF(left, top, left + width, top + height)
                 if (rect.intersects(0f, 0f, FACE_PX.toFloat(), faceHeight)) pictures.add(image to rect)
             }
         }
@@ -301,7 +319,7 @@ internal object CaptionPainter {
                 CuePlacement.MIDDLE -> (faceHeight - height) / 2f
                 CuePlacement.BOTTOM -> faceHeight - (BOTTOM_DP * k + look.raise * faceHeight) - height
             }
-            Triple(top, height, blocks)
+            Triple(fitLane(top, height), height, blocks)
         }
         if (placed.isEmpty() && pictures.isEmpty()) return null
         val margin = MARGIN_DP * kt

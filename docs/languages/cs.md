@@ -4,7 +4,7 @@ Rozpoznejte filmy, seřaďte epizody a přehrávejte videa z NAS na **PICO Space
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [日本語](ja.md) · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[Stáhnout podepsaný APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[Stáhnout podepsaný APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![Reality NAS Player · PICO Space Pro](../showcase/features/en/key-art-landscape.webp)
 
@@ -34,9 +34,11 @@ Mezi podporované videosoubory patří MKV, MP4, M4V, MOV, AVI, WebM, TS, M2TS, 
 
 ![Videoformáty, titulky a zvuk](../showcase/features/en/05-subtitles-audio.webp)
 
-## Čtyři kina ve VR
+## Osm prostředí pro sledování filmů ve VR
 
 Vesmírný salonek má pět míst, dvě z nich u oken. Promítejte také na plátně v domácím kině, na návsi nebo v táboře v poušti.
+
+Velké plátno · Palác art deco · Obývací pokoj u horského jezera · Přístavní loděnice
 
 ![Čtyři kina ve VR](../showcase/features/en/06-vr-cinemas.webp)
 
@@ -46,4 +48,4 @@ Rozhlížejte se otočením hlavy. Podporováno je stereo vedle sebe i nad sebou
 
 ![Přehrávání VR180 a 360°](../showcase/features/en/07-panoramic-video.webp)
 
-[Stáhnout podepsaný APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[Stáhnout podepsaný APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

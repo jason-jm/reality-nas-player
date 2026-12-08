@@ -131,4 +131,5 @@
     <string name="pc_pano_roll_right">Rechts kantelen</string>
     <string name="pc_pano_level">Horizon</string>
     <string name="pc_pano_level_hint">Voor een scheve horizon: 5° per druk, bewaard voor deze film</string>
+    <string name="pc_controls_auto_hide">Afspeelbediening automatisch verbergen</string>
 </resources>

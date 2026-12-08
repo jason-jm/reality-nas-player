@@ -179,6 +179,16 @@
     <string name="env_village_night">Dataran kampung</string>
     <string name="env_space_lounge">Ruang rehat angkasa</string>
     <string name="env_desert_camp">Perkhemahan gurun</string>
+    <string name="env_grand_format">Pawagam Skrin Gergasi</string>
+    <string name="env_deco_palace">Istana Art Deco</string>
+    <string name="env_alpine_lake_house">Ruang tamu di tasik pergunungan</string>
+    <string name="env_harbor_drydock">Limbungan pelabuhan</string>
+    <string name="seat_lake_windows">Tingkap tasik</string>
+    <string name="seat_living_area">Ruang tamu</string>
+    <string name="seat_hearth">Tepi pendiang</string>
+    <string name="seat_pontoon">Jeti terapung</string>
+    <string name="seat_quayside">Tepi dermaga</string>
+    <string name="seat_workshop">Tepi bengkel</string>
     <string name="env_file">Fail model</string>
     <string name="pc_space_environment">Tempat</string>
     <string name="pc_auto">Automatik</string>

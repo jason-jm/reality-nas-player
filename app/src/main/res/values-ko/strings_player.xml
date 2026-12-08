@@ -129,4 +129,5 @@
     <string name="pc_pano_roll_right">오른쪽으로 기울이기</string>
     <string name="pc_pano_level">수평</string>
     <string name="pc_pano_level_hint">수평선이 기울었을 때 사용해요. 한 번에 5°씩, 이 영화에 저장돼요</string>
+    <string name="pc_controls_auto_hide">재생 중 컨트롤 자동 숨기기</string>
 </resources>

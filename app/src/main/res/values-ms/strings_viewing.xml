@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">Sembunyikan kawalan</string>
+    <string name="pc_default_space">Tetapkan sebagai ruang tontonan lalai</string>
+    <string name="pc_seat_distance">Jarak tempat duduk</string>
+    <string name="pc_seat_near">Dekat</string>
+    <string name="pc_seat_standard">Biasa</string>
+    <string name="pc_seat_far">Jauh</string>
+    <string name="wall_server_libraries">Layari mengikut pustaka pelayan</string>
+
+
+
+</resources>

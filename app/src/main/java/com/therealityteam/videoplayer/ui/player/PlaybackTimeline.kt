@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -61,6 +60,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.PicoTheme
+import com.pico.spatial.ui.foundation.hover.SpatialHoverEffectGroup
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffectGroup
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 import com.pico.spatial.ui.foundation.hover.tween
 import com.therealityteam.videoplayer.R
@@ -70,6 +71,13 @@ import kotlin.math.roundToLong
 
 internal val SEEK_INSET = 16.dp
 private val RAIL_HEIGHT = 48.dp
+private val PREVIEW_TO_RAIL_CENTER = 12.dp
+
+private val seekBadgeHeight: Dp
+    @Composable get() = with(LocalDensity.current) { maxOf(26.dp, 20.sp.toDp() + 6.dp) }
+
+internal val timelineRailCenter: Dp
+    @Composable get() = maxOf(RAIL_HEIGHT / 2, seekBadgeHeight + PREVIEW_TO_RAIL_CENTER)
 private val THUMB_HIT_RADIUS = 32.dp
 private val PREVIEW_SPACING = 10.dp
 
@@ -171,18 +179,21 @@ internal fun PlaybackTimeline(
     var focused by remember { mutableStateOf(false) }
     val colors = PicoTheme.colorScheme
     val density = LocalDensity.current
-    val timeLane = with(density) { maxOf(26.dp, 20.sp.toDp() + 6.dp) }
+    val timeLane = seekBadgeHeight
+    // The top of the 48dp touch target can share space with the time label. Its text stays
+    // above the tick while the full height remains available to grab the handle.
+    val railTop = timelineRailCenter - RAIL_HEIGHT / 2
     var press by remember { mutableStateOf<TimelinePress?>(null) }
     val liveFraction by rememberUpdatedState(fraction)
     BoxWithConstraints(
-        modifier = modifier.height(timeLane + RAIL_HEIGHT).clipToBounds(),
+        modifier = modifier.height(railTop + RAIL_HEIGHT).clipToBounds(),
         contentAlignment = AbsoluteAlignment.TopLeft,
     ) {
         val track = remember(constraints.maxWidth, density.density, rtl) {
             with(density) { TimelineTrack(constraints.maxWidth, SEEK_INSET.toPx(), THUMB_HIT_RADIUS.toPx(), PREVIEW_SPACING.toPx(), rtl) }
         }
         val thumbX = track.x(fraction)
-        Box(Modifier.fillMaxWidth().absoluteOffset(y = timeLane).height(RAIL_HEIGHT)
+        Box(Modifier.fillMaxWidth().absoluteOffset(y = railTop).height(RAIL_HEIGHT)
             .semantics {
                 contentDescription = name
                 stateDescription = "${formatTime(positionMs)} / ${formatTime(durationMs)}"
@@ -261,7 +272,7 @@ internal fun PlaybackTimeline(
             Canvas(Modifier.matchParentSize()) {
                 val start = track.x(0f)
                 val y = center.y
-                drawLine(colors.fillSecondary, Offset(start, y), Offset(track.x(1f), y), 6.dp.toPx(), StrokeCap.Round)
+                drawLine(colors.labelPrimary.copy(alpha = 0.46f), Offset(start, y), Offset(track.x(1f), y), 6.dp.toPx(), StrokeCap.Round)
                 if (fraction > 0f) drawLine(colors.labelSecondary, Offset(start, y), Offset(thumbX, y), 6.dp.toPx(), StrokeCap.Round)
             }
             marks()
@@ -280,13 +291,13 @@ internal fun PlaybackTimeline(
         if (enabled && track.span > 0f) {
             val active = press
             when {
-                scrubbing -> SeekTimeLabel(formatTime(positionMs), durationMs, thumbX, timeLane)
-                active == null -> TrackHoverPreviews(track, thumbX, durationMs, timeLane)
+                scrubbing -> SeekTimeLabel(formatTime(positionMs), durationMs, thumbX, track.width, timeLane)
+                active == null -> TrackHoverPreviews(track, thumbX, durationMs, timeLane, railTop)
                 !active.grabbed && active.tapValid -> {
                     val x = track.stopX(active.stop)
                     val target = (track.stopFraction(active.stop) * durationMs.toDouble()).roundToLong()
-                    SeekTimeLabel(formatTime(target), durationMs, x, timeLane)
-                    Canvas(Modifier.fillMaxWidth().absoluteOffset(y = timeLane).height(RAIL_HEIGHT)) { drawPreviewTick(x) }
+                    SeekTimeLabel(formatTime(target), durationMs, x, track.width, timeLane)
+                    Canvas(Modifier.fillMaxWidth().absoluteOffset(y = railTop).height(RAIL_HEIGHT)) { drawPreviewTick(x) }
                 }
             }
         }
@@ -296,7 +307,7 @@ internal fun PlaybackTimeline(
 /** Gaze hover is rendered by PICO outside the app. Each rail cell reveals its own time and tick;
  * a tap uses the very same stop. No eye tracking permission or gaze samples are needed. */
 @Composable
-private fun TrackHoverPreviews(track: TimelineTrack, thumbX: Float, durationMs: Long, timeLane: Dp) {
+private fun TrackHoverPreviews(track: TimelineTrack, thumbX: Float, durationMs: Long, timeLane: Dp, railTop: Dp) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = track.intervals + 1)
     val style = seekTimeStyle()
@@ -309,6 +320,9 @@ private fun TrackHoverPreviews(track: TimelineTrack, thumbX: Float, durationMs: 
     }
     val handleLeft = (thumbX - track.grabRadius).roundToInt()
     val handleRight = (thumbX + track.grabRadius).roundToInt()
+    val reveal = Modifier.spatialHoverEffect { hover ->
+        animation(tween(durationMillis = 0)) { alpha(if (hover.isActive) 1f else 0f) }
+    }
     for (i in stops.indices) {
         val x = track.stopX(i)
         var left = track.boundary(i)
@@ -316,26 +330,27 @@ private fun TrackHoverPreviews(track: TimelineTrack, thumbX: Float, durationMs: 
         if (x < thumbX) right = minOf(right, handleLeft) else left = maxOf(left, handleRight)
         if (left >= right) continue
         key(i) {
-            Canvas(Modifier.absoluteOffset { IntOffset(left, 0) }.absoluteOffset(y = timeLane)
+            // Each narrow cell triggers its own badge. Giving the badge its real bounds keeps
+            // the PICO compositor from cropping it to the width of the cell on first hover.
+            val group = remember { SpatialHoverEffectGroup.obtain() }
+            val responder = remember(group) { group.behavior(SpatialHoverEffectGroup.Behavior.Responder) }
+            Canvas(Modifier.absoluteOffset { IntOffset(left, 0) }.absoluteOffset(y = railTop)
                 .size(with(density) { (right - left).toDp() }, RAIL_HEIGHT)
-                .spatialHoverEffect { hover -> animation(tween(durationMillis = 0)) { alpha(if (hover.isActive) 1f else 0f) } }) {
+                .spatialHoverEffectGroup(group).then(reveal)) {
                 drawPreviewTick((x - left).coerceIn(0f, size.width))
-                // The label and tick belong to one hover target, even as the eye rises to read it.
-                drawSeekTime(stops[i], x, track.width.toFloat(), digits, -timeLane.toPx(), timeLane.toPx(), left.toFloat())
             }
+            SeekTimeBadge(stops[i], digits, x, track.width, timeLane, Modifier.spatialHoverEffectGroup(responder).then(reveal))
         }
     }
 }
 
 @Composable
-private fun SeekTimeLabel(time: String, durationMs: Long, centerX: Float, timeLane: Dp) {
+private fun SeekTimeLabel(time: String, durationMs: Long, centerX: Float, trackWidth: Int, timeLane: Dp) {
     val measurer = rememberTextMeasurer()
     val style = seekTimeStyle()
     val layout = remember(time, measurer, style) { measurer.measure(time, style, maxLines = 1) }
     val digits = remember(durationMs) { formatTime(durationMs).length }
-    Canvas(Modifier.fillMaxWidth().height(timeLane)) {
-        drawSeekTime(layout, centerX, size.width, digits, 0f, size.height)
-    }
+    SeekTimeBadge(layout, digits, centerX, trackWidth, timeLane)
 }
 
 @Composable
@@ -343,13 +358,19 @@ private fun seekTimeStyle(): TextStyle = PicoTheme.typography.bodyMedium.copy(
     color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum",
 )
 
-private fun DrawScope.drawSeekTime(
-    text: TextLayoutResult, centerX: Float, trackWidth: Float, digits: Int, top: Float, height: Float, originX: Float = 0f,
+@Composable
+private fun SeekTimeBadge(
+    text: TextLayoutResult, digits: Int, centerX: Float, trackWidth: Int, height: Dp,
+    effect: Modifier = Modifier,
 ) {
-    val width = maxOf((digits * 11 + 16).dp.toPx(), text.size.width + 16.dp.toPx()).coerceAtMost(trackWidth)
-    val x = (centerX - width / 2).coerceIn(0f, trackWidth - width) - originX
-    drawRoundRect(Color(0xED23272D), Offset(x, top), Size(width, height), CornerRadius(8.dp.toPx()))
-    drawText(text, topLeft = Offset(x + (width - text.size.width) / 2, top + (height - text.size.height) / 2))
+    val density = LocalDensity.current
+    val width = with(density) { maxOf((digits * 11 + 16).dp.roundToPx(), text.size.width + 16.dp.roundToPx()) }
+        .coerceAtMost(trackWidth)
+    val left = (centerX - width / 2f).roundToInt().coerceIn(0, trackWidth - width)
+    Canvas(Modifier.absoluteOffset { IntOffset(left, 0) }.size(with(density) { width.toDp() }, height).then(effect)) {
+        drawRoundRect(Color(0xED23272D), cornerRadius = CornerRadius(8.dp.toPx()))
+        drawText(text, topLeft = Offset((size.width - text.size.width) / 2, (size.height - text.size.height) / 2))
+    }
 }
 
 private fun DrawScope.drawPreviewTick(x: Float) {

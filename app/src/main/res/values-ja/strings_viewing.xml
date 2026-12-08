@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">操作パネルを隠す</string>
+    <string name="pc_default_space">標準の視聴空間に設定</string>
+    <string name="pc_seat_distance">座席の距離</string>
+    <string name="pc_seat_near">近く</string>
+    <string name="pc_seat_standard">標準</string>
+    <string name="pc_seat_far">遠く</string>
+    <string name="wall_server_libraries">サーバーのライブラリ別に見る</string>
+
+
+
+</resources>

@@ -71,13 +71,18 @@ class ServerLibraryFeedbackTest {
             AniListClient(dir), BangumiClient(dir), OmdbClient(dir), JikanClient(dir), ImdbDatasetClient(dir))
     }
 
-    @Test fun newEmbyMountsAreDirectAndLegacySourcesKeepTheirChoiceOnReload() {
+    @Test fun newServerMountsAreDirectAndLegacySourcesKeepTheirChoiceOnReload() {
         val cfg = source("http://localhost")
         assertTrue(cfg.directEmby)
         val legacy = MediaJson.source(cfg).apply { remove("includeInLibrary") }
         assertFalse(MediaJson.source(legacy).directEmby)
         assertTrue(MediaJson.source(MediaJson.source(cfg)).directEmby)
-        assertFalse(cfg.copy(type = SourceType.JELLYFIN).directEmby)
+        val jellyfin = MediaSourceConfig("jf", SourceType.JELLYFIN, "Jellyfin", cfg.uri)
+        assertTrue(jellyfin.directEmby)
+        assertTrue(MediaJson.source(MediaJson.source(jellyfin)).directEmby)
+        val oldJellyfin = MediaJson.source(jellyfin).apply { remove("includeInLibrary") }
+        assertTrue(MediaJson.source(oldJellyfin).includeInLibrary)
+        assertFalse(cfg.copy(type = SourceType.PLEX).directEmby)
         val saved = JsonSourceRepository(temp.root)
         saved.upsert(MediaJson.source(legacy))
         assertFalse(JsonSourceRepository(temp.root).get(cfg.id)!!.directEmby)
@@ -151,6 +156,41 @@ class ServerLibraryFeedbackTest {
             val replay = catalog.openVideo(source,session,page1.items.first())
             assertEquals(selected.id,replay.id); assertTrue(replay.favorite); assertEquals(42000L,replay.progress.positionMs)
             assertTrue(scanner.indexedItems().isEmpty()); assertEquals(5,calls.size)
+        } }
+    }
+
+    @Test fun directLibrariesAndMixedSearchSkipPhotosAndKeepTheServerOffset() {
+        serve({ ex ->
+            val q = ex.params()
+            when {
+                ex.requestURI.path.endsWith("AuthenticateByName") -> ex.login()
+                ex.requestURI.path.endsWith("/Views") -> ex.respond(page(listOf(
+                    row("album","CollectionFolder").put("CollectionType","photos"),
+                    row("family","CollectionFolder").put("CollectionType","homevideos"))))
+                else -> {
+                    assertEquals("family", q["ParentId"])
+                    assertEquals("Photo,PhotoAlbum", q["ExcludeItemTypes"])
+                    val result = when (q["StartIndex"]) {
+                        "0" -> listOf(row("portrait","Photo"),row("folder","PhotoAlbum").put("IsFolder",true))
+                        "2" -> listOf(row("holiday","Video"),row("unknown","BaseItem").put("MediaType","Photo"))
+                        else -> error("Unexpected page")
+                    }
+                    ex.respond(page(result,4))
+                }
+            }
+        }) { base -> runBlocking {
+            val cfg = source(base)
+            val sources = JsonSourceRepository(temp.root).also { it.upsert(cfg) }
+            val catalog = JellyfinCatalog(client,sources,JsonMediaRepository(temp.root))
+            val session = catalog.open(cfg)
+            val library = catalog.browseDirect(session,null,null,"",0,emptySet()).items.single()
+            assertEquals("family", library.id)
+            val first = catalog.browseDirect(session,library,null,"holiday",0,emptySet())
+            assertTrue(first.items.isEmpty())
+            assertEquals(2, first.next)
+            val last = catalog.browseDirect(session,library,null,"holiday",first.next!!,emptySet())
+            assertEquals(listOf("holiday"), last.items.map { it.id })
+            assertNull(last.next)
         } }
     }
 

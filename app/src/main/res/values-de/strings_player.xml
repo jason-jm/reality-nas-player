@@ -131,4 +131,5 @@
     <string name="pc_pano_roll_right">Rechts kippen</string>
     <string name="pc_pano_level">Horizont</string>
     <string name="pc_pano_level_hint">Für einen schiefen Horizont: 5° pro Druck, für diesen Film gespeichert</string>
+    <string name="pc_controls_auto_hide">Wiedergabesteuerung automatisch ausblenden</string>
 </resources>

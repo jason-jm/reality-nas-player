@@ -4,7 +4,7 @@ Gjenkjenn filmer, sorter episoder og spill NAS-video på **PICO Space Pro**.
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [日本語](ja.md) · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[Last ned signert APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[Last ned signert APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![Reality NAS Player · PICO Space Pro](../showcase/features/en/key-art-landscape.webp)
 
@@ -34,9 +34,11 @@ Videofiler omfatter MKV, MP4, M4V, MOV, AVI, WebM, TS, M2TS, MTS, MPG, MPEG, MPE
 
 ![Videoformater, undertekster og lydspor](../showcase/features/en/05-subtitles-audio.webp)
 
-## Fire VR-kinoer
+## Åtte steder å se film i VR
 
 Romloungen har fem plasser, to av dem ved vinduene. Se filmen på lerretet i en privat kino, på landsbytorget eller i ørkenleiren.
+
+Storsalen · Art deco-palasset · Stuen ved alpesjøen · Havneverftet
 
 ![Fire VR-kinoer](../showcase/features/en/06-vr-cinemas.webp)
 
@@ -46,4 +48,4 @@ Snu hodet for å se deg rundt. Velg stereo side ved side eller over/under, fiske
 
 ![Spill VR180 og 360°](../showcase/features/en/07-panoramic-video.webp)
 
-[Last ned signert APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[Last ned signert APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

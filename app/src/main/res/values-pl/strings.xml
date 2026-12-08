@@ -184,6 +184,16 @@
     <string name="env_village_night">Rynek miasteczka</string>
     <string name="env_space_lounge">Kosmiczny salon</string>
     <string name="env_desert_camp">Obóz na pustyni</string>
+    <string name="env_grand_format">Sala z wielkim ekranem</string>
+    <string name="env_deco_palace">Pałac art déco</string>
+    <string name="env_alpine_lake_house">Salon nad alpejskim jeziorem</string>
+    <string name="env_harbor_drydock">Stocznia portowa</string>
+    <string name="seat_lake_windows">Przy oknach na jezioro</string>
+    <string name="seat_living_area">Salon</string>
+    <string name="seat_hearth">Przy kominku</string>
+    <string name="seat_pontoon">Pływający pomost</string>
+    <string name="seat_quayside">Na nabrzeżu</string>
+    <string name="seat_workshop">Przy warsztacie</string>
     <string name="env_file">Plik modelu</string>
     <string name="pc_space_environment">Miejsca</string>
     <string name="pc_auto">Automatyczne</string>

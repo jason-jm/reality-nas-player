@@ -4,7 +4,7 @@ Identify films, organise episodes and play NAS video on **PICO Space Pro**.
 
 **English** · [简体中文](docs/languages/zh-Hans.md) · [繁體中文](docs/languages/zh-Hant.md) · [日本語](docs/languages/ja.md) · [한국어](docs/languages/ko.md) · [Español](docs/languages/es.md) · [Deutsch](docs/languages/de.md) · [Français](docs/languages/fr.md) · [🌐 23](docs/languages/README.md)
 
-[Download the signed APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [Product site](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[Download the signed APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [Product site](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![NAS file matching and the headset library on PICO Space Pro](docs/showcase/features/en/key-art-landscape.webp)
 
@@ -40,9 +40,9 @@ Video files include MKV, MP4, M4V, MOV, AVI, WebM, TS, M2TS, MTS, MPG, MPEG, MPE
 
 Playback depends on the codec and profile inside each file, its resolution and the headset decoder. ISO, BDMV and VIDEO_TS support covers the main feature of compatible unencrypted Blu-ray and DVD backups.
 
-## Watch in four VR cinemas
+## Watch in eight VR spaces
 
-Space Lounge has five seats, including two by the windows. Switch to Private Cinema, Village Square or Desert Camp and watch the film on the room’s screen.
+Space Lounge has five seats, including two by the windows. Choose a near, standard or far seat in any of the eight spaces. Four new settings span an enormous cinema screen, an Art Deco theater, a lakeside living room and a working harbor.
 
 ![Space Lounge, Private Cinema, Village Square and Desert Camp as seen from the viewer’s seat](docs/showcase/features/en/06-vr-cinemas.webp)
 
@@ -54,4 +54,4 @@ Turn your head to look around. Use side-by-side or top/bottom stereo, fisheye or
 
 Download a film to the headset for offline viewing. An optional SMB share can sync watch progress, favourites and match corrections between devices. The macOS and Windows desktop app can be built from source. [Build the desktop app](docs/build.md)
 
-[Download the signed APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](docs/languages/README.md)
+[Download the signed APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](docs/languages/README.md)

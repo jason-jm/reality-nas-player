@@ -1,5 +1,9 @@
 package com.therealityteam.videoplayer.ui.immersive
 
+import com.therealityteam.videoplayer.ui.player.barMenuOpen
+import com.therealityteam.videoplayer.ui.player.closeBarMenus
+import com.therealityteam.videoplayer.ui.player.dismissOpenBarMenu
+import com.therealityteam.videoplayer.ui.player.onPlaybackSurfaceTap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import com.pico.spatial.core.ecs.AccessibilityComponent
@@ -108,7 +113,9 @@ fun ImmersiveScene() {
     }
     val navigator = com.pico.spatial.ui.platform.containers.LocalSpatialNavigator.current
     val leaveSpace = { vm.returnToWindow(navigator) }
-    com.therealityteam.videoplayer.ui.SystemBack(what = "the space closes", onBack = leaveSpace)
+    com.therealityteam.videoplayer.ui.SystemBack(what = "viewing space back") {
+        if (!vm.dismissOpenBarMenu()) leaveSpace()
+    }
     // 全景: the head tracked while the stage is open, and the sphere kept round it (PanoFollow).
     DisposableEffect(Unit) {
         PanoFollow.start(vm.remoteAtEyeLevel)
@@ -137,16 +144,22 @@ fun ImmersiveScene() {
         }
     }
     val shell = remember { arrayOfNulls<Entity>(1) }
+    val shellPress = remember { longArrayOf(0L) }
     SpatialView(
         modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { shellPress[0] = it.uptimeMillis }
+                }
+            }
+        }.pointerInput(vm) {
             detectSpatialTapGesture(
                 context,
                 com.pico.spatial.ui.foundation.gesture.TargetEntity.any { it == shell[0] },
             ) {
-                if (com.therealityteam.videoplayer.ui.player.barMenuOpen()) {
-                    com.therealityteam.videoplayer.ui.player.closeBarMenus()
-                    vm.showControls()
-                }
+                if (vm.onScreen.value) vm.onPlaybackSurfaceTap(shellPress[0].takeIf { it > 0L })
+                else if (barMenuOpen()) closeBarMenus()
             }
         },
         initial = { content, attachments ->

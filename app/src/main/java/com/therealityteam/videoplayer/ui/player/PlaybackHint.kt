@@ -7,6 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import com.pico.spatial.ui.foundation.hover.SpatialHoverEffectGroup
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffectGroup
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -25,6 +28,8 @@ import kotlinx.coroutines.flow.collectLatest
 
 /** The focused player window owns one label, including its menu controls. */
 internal class PlaybackHintState {
+    val toolbarLabels = mutableStateMapOf<SpatialHoverEffectGroup, String>()
+
     enum class Input { POINTER, KEYBOARD, HOLD }
 
     // Identity distinguishes a new visit to the same button from an old delay or late exit.
@@ -70,6 +75,19 @@ internal fun rememberPlaybackHintState(vararg surfaceKeys: Any?): PlaybackHintSt
     LaunchedEffect(state) { state.current.collectLatest { request -> request?.let { state.present(it) } } }
     DisposableEffect(state) { onDispose { state.dismiss() } }
     return state
+}
+
+/** Route private gaze feedback from an individual button to the clock's second line. */
+@Composable
+internal fun Modifier.toolbarButtonHint(text: String, enabled: Boolean = true): Modifier {
+    val state = LocalPlaybackHint.current ?: return this
+    if (!enabled) return this
+    val group = remember { SpatialHoverEffectGroup.obtain() }
+    DisposableEffect(state, group, text) {
+        state.toolbarLabels[group] = text
+        onDispose { state.toolbarLabels.remove(group) }
+    }
+    return this.spatialHoverEffectGroup(group).playbackHint(text)
 }
 
 /**

@@ -24,6 +24,10 @@ import org.junit.Test
 import java.io.File
 
 /**
+ * SUPERSEDED (2026-11-29): the packaging icons and app/src/main/res now carry the Reality NAS Player
+ * icon built from the PICO layers in docs/store/icon (tools/dev/spatial-icons.sh). Running this test
+ * would bring back the old Aura art.
+ *
  * Draws Aura's app icon — the theme's deep violet, a ring of light (the aura) and a play mark
  * inside it — at every size a desktop asks for. The icon's source, as much as a test: rerun it and
  * the packaging icons are rebuilt.

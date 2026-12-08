@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · **日本語** · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[署名済み APK をダウンロード · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [公式サイト](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[署名済み APK をダウンロード · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [公式サイト](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![PICO Space Pro での NAS スキャンとポスターライブラリ](../showcase/features/ja/key-art-landscape.webp)
 
@@ -34,9 +34,9 @@
 
 ![テキスト・画像字幕、音声トラック切替と再生設定](../showcase/features/ja/05-subtitles-audio.webp)
 
-## 4つのVRシアター
+## 8つのVR鑑賞空間
 
-宇宙ラウンジには窓際を含む5席があります。プライベートシアター、村の広場、砂漠のキャンプでも、各空間のスクリーンに映画を映せます。
+宇宙ラウンジには窓際を含む5席があります。8つの空間でスクリーンまでの距離を選べます。新しい鑑賞空間は、大スクリーンシアター、アールデコの宮殿、雪山の湖畔リビング、港の造船所です。
 
 ![宇宙ラウンジ、プライベートシアター、村の広場、砂漠のキャンプの座席からの眺め](../showcase/features/ja/06-vr-cinemas.webp)
 
@@ -46,4 +46,4 @@
 
 ![180°・360° 動画の投影と立体配置の設定](../showcase/features/ja/07-panoramic-video.webp)
 
-[署名済み APK をダウンロード · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[署名済み APK をダウンロード · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

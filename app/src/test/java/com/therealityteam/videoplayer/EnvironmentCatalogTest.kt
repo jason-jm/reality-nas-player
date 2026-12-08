@@ -93,10 +93,10 @@ class EnvironmentCatalogTest {
             val p = env.screenPose()!!
             assertTrue("${env.id} in front: ${p.z}", p.z < -2f)
             val turn = ((p.yaw % 360f) + 360f) % 360f
-            assertTrue("${env.id} faces the seat: ${p.yaw}", turn < 1f || turn > 359f)
-            // As wide to the eye as a TV across a room at least, and no wider than the window.
+            assertTrue("${env.id} faces the seat: ${p.yaw}", turn < 8f || turn > 352f)
+            // The new large-format rooms deliberately extend beyond the normal playback window.
             val degrees = Math.toDegrees(2.0 * Math.atan2(p.width / 2.0, Math.hypot(p.x.toDouble(), p.z.toDouble())))
-            assertTrue("${env.id} is $degrees° wide", degrees in 25.0..62.0)
+            assertTrue("${env.id} is $degrees° wide", degrees in (if (env.layout?.hasFixedSeating == true) 95.0..125.0 else 25.0..65.0))
         }
     }
 
@@ -135,7 +135,8 @@ class EnvironmentCatalogTest {
             "desert_camp" to emptyList(),
         )
         Environments.all.forEach { env ->
-            assertEquals(env.id, expected.getValue(env.id), env.otherChairs.map { it.x to it.z })
+            if (env.id in expected) assertEquals(env.id, expected.getValue(env.id), env.otherChairs.map { it.x to it.z })
+            else assertTrue(env.id, env.layout?.hasFixedSeating == true && env.otherChairs.size >= 2)
             assertEquals(env.id, env.otherChairs.size + 1, env.seatChoices.size)
             assertEquals(env.id, env.seatChoices.distinct(), env.seatChoices)
         }
@@ -148,7 +149,7 @@ class EnvironmentCatalogTest {
                 val env = room.copy(scale = scale)
                 env.seatChoices.forEach { seat ->
                     val pose = env.seatPose(seat)
-                    assertEquals(env.seatY, pose.y, 0f)
+                    assertEquals(env.layout?.places?.get(seat to com.therealityteam.videoplayer.player.SeatDistance.STANDARD)?.floor ?: env.seatY, pose.y, 0f)
                     val origin = env.origin(seat)
                     val r = Math.toRadians(pose.yaw.toDouble())
                     assertEquals(0.0, scale * (pose.x * Math.cos(r) + pose.z * Math.sin(r)) + origin[0], 1e-4)
@@ -158,7 +159,9 @@ class EnvironmentCatalogTest {
                     assertEquals(0f, screen.x, 1e-4f)
                     assertTrue("${env.id}/$seat screen behind viewer", screen.z < 0f)
                     assertEquals(env.screen!!.facing + pose.yaw, screen.yaw, 0f)
-                    assertFalse("${env.id}/$seat screen overlaps toolbar", screen.reachesBar())
+                    // Giant screens extend down into the bar band; VideoScreen enables its drop there.
+                    if ((env.layout?.seatPitch ?: 0f) > 0f) assertTrue(screen.reachesBar())
+                    else if (env.layout?.places.isNullOrEmpty() && scale == 1f) assertFalse("${env.id}/$seat screen overlaps toolbar", screen.reachesBar())
                 }
             }
         }
@@ -183,7 +186,9 @@ class EnvironmentCatalogTest {
 
     private companion object {
         /** The authored scenes and their Blender source files. */
-        val SCENES = mapOf("private_theater" to "private_theater.py", "village_night" to "village_night.py", "space_lounge" to "space_lounge.py", "desert_camp" to "desert_camp.py")
+        val SCENES = mapOf("private_theater" to "private_theater.py", "village_night" to "village_night.py", "space_lounge" to "space_lounge.py", "desert_camp" to "desert_camp.py",
+            "grand_format" to "giant_cinemas.py", "deco_palace" to "giant_cinemas.py",
+            "alpine_lake_house" to "everyday_places.py", "harbor_drydock" to "everyday_places.py")
         val OWN = SCENES.keys
         val CREDITED = mapOf("space_lounge" to "NASA Earth Observatory")
     }

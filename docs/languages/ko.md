@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [日本語](ja.md) · **한국어** · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[서명된 APK 다운로드 · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [공식 사이트](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[서명된 APK 다운로드 · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [공식 사이트](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![PICO Space Pro의 NAS 작품 식별과 포스터 라이브러리](../showcase/features/ko/key-art-landscape.webp)
 
@@ -34,9 +34,11 @@ SMB, WebDAV, NFS, FTP, SFTP로 공유 폴더를 엽니다. 같은 네트워크�
 
 ![텍스트·이미지 자막, 오디오 트랙 선택 및 재생 설정](../showcase/features/ko/05-subtitles-audio.webp)
 
-## 네 가지 VR 상영관
+## 여덟 가지 VR 감상 공간
 
 우주 라운지에는 양쪽 창가를 포함해 다섯 좌석이 있습니다. 개인 영화관, 마을 광장, 사막 캠핑에서도 공간 안의 스크린으로 영화를 볼 수 있습니다.
+
+대형 스크린 극장 · 아르데코 궁전 · 설산 호숫가 거실 · 항구 조선소
 
 ![우주 라운지, 개인 영화관, 마을 광장과 사막 캠핑의 좌석 시점](../showcase/features/ko/06-vr-cinemas.webp)
 
@@ -46,4 +48,4 @@ SMB, WebDAV, NFS, FTP, SFTP로 공유 폴더를 엽니다. 같은 네트워크�
 
 ![180° 및 360° 영상의 투사 방식과 입체 배치 설정](../showcase/features/ko/07-panoramic-video.webp)
 
-[서명된 APK 다운로드 · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[서명된 APK 다운로드 · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">Skjul betjening</string>
+    <string name="pc_default_space">Brug som standardbiograf</string>
+    <string name="pc_seat_distance">Afstand til lærredet</string>
+    <string name="pc_seat_near">Tæt på</string>
+    <string name="pc_seat_standard">Standard</string>
+    <string name="pc_seat_far">Langt væk</string>
+    <string name="wall_server_libraries">Gennemse serverens biblioteker</string>
+
+
+
+</resources>

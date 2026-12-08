@@ -131,4 +131,5 @@
     <string name="pc_pano_roll_right">Luta åt höger</string>
     <string name="pc_pano_level">Räta upp</string>
     <string name="pc_pano_level_hint">För en sned horisont: 5° per tryck, sparas för den här filmen</string>
+    <string name="pc_controls_auto_hide">Dölj uppspelningskontrollerna automatiskt</string>
 </resources>

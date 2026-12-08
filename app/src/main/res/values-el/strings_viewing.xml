@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">Απόκρυψη χειριστηρίων</string>
+    <string name="pc_default_space">Ορισμός ως προεπιλεγμένης αίθουσας</string>
+    <string name="pc_seat_distance">Απόσταση καθίσματος</string>
+    <string name="pc_seat_near">Κοντά</string>
+    <string name="pc_seat_standard">Κανονική</string>
+    <string name="pc_seat_far">Μακριά</string>
+    <string name="wall_server_libraries">Περιήγηση ανά βιβλιοθήκη διακομιστή</string>
+
+
+
+</resources>

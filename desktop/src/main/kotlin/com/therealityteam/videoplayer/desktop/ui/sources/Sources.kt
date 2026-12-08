@@ -273,7 +273,7 @@ private fun SourceDetail(
         else AuraButton(s["sources_scan"], { state.graph.library.rescanSource(src) }, kind = ButtonKind.Primary, icon = Lucide.RefreshCw, enabled = idle && st != ScanState.Scanning)
     }
     Spacer(Modifier.height(24.dp))
-    if (src.type == SourceType.EMBY) {
+    if (src.type.hasServerLibraries) {
         Section(s["emby_include"]) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(s["emby_mode_hint"], Aura.type.callout, c.textSecondary, Modifier.weight(1f), maxLines = 4)
@@ -472,7 +472,7 @@ private fun SourceForm(state: AppState, type: SourceType, onBack: () -> Unit, on
             // An SMB address without a share cannot be scanned: that is what Browse is for.
             val smbNeedsShare = type == SourceType.SMB && smbHost(uri) == uri.trim().removePrefix("smb://").trim('/')
             AuraButton(
-                s[if (type == SourceType.EMBY) "emby_connect" else "sources_add_and_scan"],
+                s[if (type.hasServerLibraries) "emby_connect" else "sources_add_and_scan"],
                 {
                     val normalized = when {
                         type == SourceType.SMB && !uri.trim().startsWith("smb://") -> "smb://" + uri.trim().trimStart('/')

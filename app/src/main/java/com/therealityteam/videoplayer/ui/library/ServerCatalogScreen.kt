@@ -4,8 +4,19 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
+import com.pico.spatial.ui.design.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clip
@@ -38,12 +49,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
-internal data class ServerCatalogRoute(val sourceId: String, val query: String = "", val show: Item? = null)
+internal data class ServerCatalogRoute(val sourceId: String, val query: String = "", val show: Item? = null, val library: Item? = null)
 
 private class CatalogRows {
     val items = mutableStateListOf<Item>()
     val seen = mutableSetOf<String>()
-    val scroll = androidx.compose.foundation.lazy.LazyListState()
+    val scroll = LazyGridState()
     var offset by mutableIntStateOf(0)
     var loadedOffset: Int? = null
     var next by mutableStateOf<Int?>(null)
@@ -70,9 +81,9 @@ internal fun ServerCatalogScreen(route: ServerCatalogRoute, source: MediaSourceC
     var type by remember { mutableStateOf(ItemType.SERIES) }
     var show by remember { mutableStateOf(route.show) }
     var season by remember { mutableStateOf<Item?>(null) }
-    val steps = remember { mutableStateListOf(CatalogStep(route.show, route.query)) }
+    val steps = remember { mutableStateListOf(CatalogStep(route.library ?: route.show, route.query)) }
     val step = steps.last()
-    val direct = source.directEmby
+    val direct = route.library != null || source.directEmby
     val ancestorShow = steps.lastOrNull { it.item?.type == ItemType.SERIES }?.item
     val goBack: () -> Unit = {
         when {
@@ -123,7 +134,7 @@ internal fun ServerCatalogScreen(route: ServerCatalogRoute, source: MediaSourceC
         } else key(signedIn, if (direct) step.rows else term.trim(), type, show?.id, season?.id) {
             ServerCatalogPage(catalog, source, signedIn, if (direct) step.term.trim() else term.trim(), type,
                 if (direct) ancestorShow else show, season, if (direct) step.rows else remember { CatalogRows() },
-                parent = step.item, onFolder = { steps.add(CatalogStep(it)) },
+                direct = direct, posters = route.library != null, parent = step.item, onFolder = { steps.add(CatalogStep(it)) },
                 onShow = { show = it }, onSeason = { season = it }, onPlay = onPlay)
         }
     }
@@ -131,7 +142,7 @@ internal fun ServerCatalogScreen(route: ServerCatalogRoute, source: MediaSourceC
 
 @Composable
 private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfig, session: JellyfinClient.Session,
-    term: String, type: ItemType, show: Item?, season: Item?, page: CatalogRows, parent: Item?,
+    term: String, type: ItemType, show: Item?, season: Item?, page: CatalogRows, direct: Boolean, posters: Boolean, parent: Item?,
     onFolder: (Item) -> Unit, onShow: (Item) -> Unit,
     onSeason: (Item) -> Unit, onPlay: (MediaItem) -> Unit) {
     val rows = page.items
@@ -147,8 +158,8 @@ private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfi
         loading = true
         fault = null
         try {
-            if ((source.directEmby || show == null) && term.isNotBlank() && offset == 0) delay(300)
-            val result = if (source.directEmby) catalog.browseDirect(session, parent, show?.id, term, offset, page.seen)
+            if ((direct || show == null) && term.isNotBlank() && offset == 0) delay(300)
+            val result = if (direct) catalog.browseDirect(session, parent, show?.id, term, offset, page.seen)
                 else catalog.browse(session, type, term, show?.id, season?.id, offset, page.seen)
             page.seen.addAll(result.items.map { it.id })
             rows.addAll(result.items)
@@ -158,20 +169,21 @@ private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfi
         catch (e: Exception) { fault = faultOf(e) }
         finally { loading = false }
     }
-    LazyColumn(Modifier.fillMaxSize(), state = page.scroll, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (playFault != null) item { DetailNote(sourceFaultText(playFault!!, null)) }
+    LazyVerticalGrid(columns = if (posters) GridCells.Adaptive(140.dp) else GridCells.Fixed(1),
+        modifier = Modifier.fillMaxSize(), state = page.scroll,
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(if (posters) 12.dp else 4.dp)) {
+        if (playFault != null) item(span = { GridItemSpan(maxLineSpan) }) { DetailNote(sourceFaultText(playFault!!, null)) }
         items(rows, key = { it.id }) { item ->
             val subtitle = when (item.type) {
                 ItemType.EPISODE -> listOfNotNull(item.seriesName ?: show?.name,
                     item.season?.let { "S$it" }, item.episode?.let { "E$it" }).joinToString(" · ")
                 else -> item.year?.toString()
             }
-            val poster = if (source.directEmby && parent == null && term.isBlank()) null else ServerArtwork.reference(source.id, item.id, "primary", item.primaryImageTag)
-            DetailActionRow(title = item.name, description = subtitle?.takeIf { it.isNotBlank() },
-                icon = if (item.isFolder && poster == null) R.drawable.ic_line_folder else null,
-                leading = poster?.let { { CatalogThumbnail(it) } }, enabled = !opening && (item.isFolder || item.isVideo), onClick = {
+            val poster = if (direct && parent == null && term.isBlank()) null else ServerArtwork.reference(source.id, item.id, "primary", item.primaryImageTag)
+            val enabled = !opening && (item.isFolder || item.isVideo)
+            val openItem: () -> Unit = {
                 when {
-                    source.directEmby && item.isFolder -> onFolder(item)
+                    direct && item.isFolder -> onFolder(item)
                     item.type == ItemType.SERIES -> onShow(item)
                     item.type == ItemType.SEASON -> onSeason(item)
                     item.isVideo -> {
@@ -187,9 +199,19 @@ private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfi
                     }
                     else -> Unit
                 }
-            })
+            }
+            if (posters) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).spatialHoverEffect()
+                    .clickable(enabled = enabled, role = Role.Button, onClick = openItem).padding(4.dp)) {
+                    CatalogThumbnail(poster, large = true, folder = item.isFolder)
+                    Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = PicoTheme.typography.bodyMedium)
+                    if (!subtitle.isNullOrBlank()) Text(subtitle, maxLines = 1, style = PicoTheme.typography.bodySmall)
+                }
+            } else DetailActionRow(title = item.name, description = subtitle?.takeIf { it.isNotBlank() },
+                icon = if (item.isFolder && poster == null) R.drawable.ic_line_folder else null,
+                leading = poster?.let { { CatalogThumbnail(it) } }, enabled = enabled, onClick = openItem)
         }
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             when {
                 loading || opening -> DetailNote(stringResource(R.string.video_loading))
                 fault != null -> Column {
@@ -205,10 +227,46 @@ private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfi
 
 
 @Composable
-private fun CatalogThumbnail(path: String) {
-    val width = with(LocalDensity.current) { 48.dp.roundToPx().coerceAtLeast(1) }
+private fun CatalogThumbnail(path: String?, large: Boolean = false, folder: Boolean = false) {
+    val width = with(LocalDensity.current) { (if (large) 180.dp else 48.dp).roundToPx().coerceAtLeast(1) }
     val image by produceState(cachedArtwork(path, width), path, width) { value = decodeArtwork(path, width) }
-    Box(Modifier.size(48.dp, 60.dp).clip(RoundedCornerShape(6.dp))) {
+    val shape = if (large) Modifier.fillMaxWidth().aspectRatio(2f / 3f) else Modifier.size(48.dp, 60.dp)
+    Box(shape.clip(RoundedCornerShape(6.dp)).background(PicoTheme.colorScheme.fillTertiary), contentAlignment = Alignment.Center) {
+        if (image == null && large) Icon(painterResource(if (folder) R.drawable.ic_line_folder else R.drawable.ic_pc_format), null)
         image?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+/** The unified wall asks for the server's own views only when its filter is opened. */
+@Composable
+internal fun ServerLibraryFilter(source: MediaSourceConfig, select: (Item) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var libraries by remember { mutableStateOf<List<Item>?>(null) }
+    var fault by remember { mutableStateOf<SourceFault?>(null) }
+    val catalog = remember { GlobalContext.get().get<JellyfinCatalog>() }
+    DetailActionRow(stringResource(R.string.wall_server_libraries), description = source.name, onClick = { expanded = !expanded })
+    if (!expanded) return
+    LaunchedEffect(source, attempt) {
+        if (libraries != null) return@LaunchedEffect
+        fault = null
+        try {
+            libraries = catalog.browseDirect(catalog.open(source), null, null, "", 0, emptySet()).items
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { fault = faultOf(e) }
+    }
+    when {
+        fault != null -> {
+            DetailNote(sourceFaultText(fault!!, null))
+            DetailActionRow(stringResource(R.string.vid_retry), onClick = { attempt++ })
+        }
+        libraries == null -> DetailNote(stringResource(R.string.video_loading))
+        libraries!!.isEmpty() -> DetailNote(stringResource(R.string.fix_no_results_title))
+        else -> Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            libraries!!.forEach { view ->
+                Button(onClick = { select(view) }, colors = secondaryButtonColors()) { Text(view.name) }
+            }
+        }
     }
 }

@@ -129,4 +129,5 @@
     <string name="pc_pano_roll_right">右に傾ける</string>
     <string name="pc_pano_level">水平</string>
     <string name="pc_pano_level_hint">水平線が傾いているときに。1回 5°、この映画用に保存されます</string>
+    <string name="pc_controls_auto_hide">再生中はコントロールを自動で隠す</string>
 </resources>

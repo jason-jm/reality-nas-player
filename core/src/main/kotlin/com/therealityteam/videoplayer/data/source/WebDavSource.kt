@@ -110,7 +110,8 @@ class WebDavSource : MediaSourceProvider {
             // XML text: `Movie.chs&amp;eng.ass` is `Movie.chs&eng.ass`. Read as it stood, every file
             // with an ampersand in its name got an address the server answered 404.
             val rawHref = hrefRegex.find(block)?.groupValues?.get(1)?.trim()?.let(::xmlText) ?: return@mapNotNull null
-            val url = resolveUrl(rawHref, origin)
+            val url = if (rawHref.startsWith("/") || rawHref.contains("://")) resolveUrl(rawHref, origin)
+                else java.net.URI(currentDir).resolve(rawHref).toASCIIString()
             val isCollection = block.contains("<", true) &&
                 Regex("collection\\s*/?>", RegexOption.IGNORE_CASE).containsMatchIn(block)
             // A path's own decoding: URLDecoder is a form's, and read Apache's bare + ("Tom & Jerry + Friends") as a

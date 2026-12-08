@@ -18,7 +18,9 @@ import org.json.JSONObject
 object ProgressSidecar {
     const val MAX_ENTRIES = 1_000
 
-    data class Entry(val id: String, val positionMs: Long, val durationMs: Long, val watched: Boolean, val updatedAt: Long)
+    data class Entry(val id: String, val positionMs: Long, val durationMs: Long, val watched: Boolean, val updatedAt: Long) {
+        fun toProgress() = PlaybackProgress(positionMs, durationMs, watched, updatedAt)
+    }
 
     fun encode(entries: Collection<Entry>): String {
         val arr = JSONArray()
@@ -47,7 +49,7 @@ object ProgressSidecar {
         return items.map { item ->
             val e = byId[item.id] ?: return@map item
             if (e.updatedAt <= item.progress.updatedAt) return@map item
-            item.copy(progress = PlaybackProgress(e.positionMs, e.durationMs, e.watched, e.updatedAt))
+            item.copy(progress = e.toProgress())
         }
     }
 }

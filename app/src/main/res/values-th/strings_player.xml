@@ -129,4 +129,5 @@
     <string name="pc_pano_roll_right">เอียงขวา</string>
     <string name="pc_pano_level">ปรับระดับ</string>
     <string name="pc_pano_level_hint">สำหรับเส้นขอบฟ้าที่เอียง: กดครั้งละ 5° และจำไว้สำหรับภาพยนตร์เรื่องนี้</string>
+    <string name="pc_controls_auto_hide">ซ่อนตัวควบคุมการเล่นโดยอัตโนมัติ</string>
 </resources>

@@ -29,6 +29,8 @@ interface MediaRepository {
     val loaded: StateFlow<Boolean>
     fun all(): List<MediaItem>
     fun get(id: String): MediaItem?
+    /** Includes positions saved for files opened directly, without adding them to the library. */
+    fun playbackProgress(item: MediaItem): PlaybackProgress = get(item.id)?.progress ?: item.progress
     fun upsert(item: MediaItem)
     fun upsertAll(newItems: List<MediaItem>)
 
@@ -153,7 +155,13 @@ class JsonMediaRepository(
         if (!_loaded.value && Thread.currentThread() !== loadThread) loadThread.join()
     }
 
+    private fun savedPositions(): List<ProgressSidecar.Entry> = runCatching {
+        if (progressFile.isFile) ProgressSidecar.decode(progressFile.readText()) else emptyList()
+    }.getOrDefault(emptyList())
+
     private fun load() = synchronized(lock) {
+        val positions = savedPositions()
+        positions.forEach { recentProgress[it.id] = it }
         if (!file.exists()) return
         val t0 = elapsedMillis()
         val read = readLibrary(file)
@@ -188,15 +196,7 @@ class JsonMediaRepository(
             // In memory now, on disk with the next write — the repair is cheap enough to repeat until then.
             val (repaired, named) = LibraryRepair.seriesTitles(items)
             if (named > 0) Log.i("AuraPerf", "library: $named episodes' series now named as the database names it")
-            publish(repaired)
-        }
-        // Positions saved since the library was last written win over what it carries.
-        runCatching {
-            if (progressFile.exists()) {
-                val entries = ProgressSidecar.decode(progressFile.readText())
-                entries.forEach { recentProgress[it.id] = it }
-                publish(ProgressSidecar.merge(_items.value, entries))
-            }
+            publish(ProgressSidecar.merge(repaired, positions))
         }
         Log.i(
             "AuraPerf",
@@ -545,6 +545,24 @@ class JsonMediaRepository(
         persist()
     } }
 
+    override fun playbackProgress(item: MediaItem): PlaybackProgress {
+        // On cold open, a direct file can resume while the larger library is still being read.
+        val saved = if (_loaded.value) synchronized(lock) { recentProgress[item.id] }
+            else savedPositions().firstOrNull { it.id == item.id }
+        val catalog = get(item.id)?.progress ?: item.progress
+        return if (saved != null && saved.updatedAt > catalog.updatedAt) saved.toProgress() else catalog
+    }
+
+    private fun rememberProgress(id: String, progress: PlaybackProgress) {
+        synchronized(lock) {
+            recentProgress[id] = ProgressSidecar.Entry(id, progress.positionMs, progress.durationMs, progress.watched, progress.updatedAt)
+            if (recentProgress.size > ProgressSidecar.MAX_ENTRIES) {
+                recentProgress.remove(recentProgress.values.minBy { it.updatedAt }.id)
+            }
+        }
+        persistProgress()
+    }
+
     override fun updateProgress(id: String, positionMs: Long, durationMs: Long, watched: Boolean) {
         val progress = PlaybackProgress(
             positionMs = positionMs,
@@ -555,22 +573,14 @@ class JsonMediaRepository(
         // The library file is not rewritten for a position: it lands in the sidecar within a
         // second, and in the library whenever that is next written for another reason.
         mutate(id, persistLibrary = false) { it.copy(progress = progress) }
-        synchronized(lock) {
-            recentProgress[id] = ProgressSidecar.Entry(id, progress.positionMs, progress.durationMs, progress.watched, progress.updatedAt)
-            while (recentProgress.size > ProgressSidecar.MAX_ENTRIES) recentProgress.remove(recentProgress.keys.first())
-        }
-        persistProgress()
+        rememberProgress(id, progress)
     }
 
     override fun mergeProgress(id: String, progress: PlaybackProgress): Boolean {
         val current = get(id) ?: return false
         if (progress.updatedAt <= current.progress.updatedAt) return false
         mutate(id, persistLibrary = false) { it.copy(progress = progress) }
-        synchronized(lock) {
-            recentProgress[id] = ProgressSidecar.Entry(id, progress.positionMs, progress.durationMs, progress.watched, progress.updatedAt)
-            while (recentProgress.size > ProgressSidecar.MAX_ENTRIES) recentProgress.remove(recentProgress.keys.first())
-        }
-        persistProgress()
+        rememberProgress(id, progress)
         return true
     }
 

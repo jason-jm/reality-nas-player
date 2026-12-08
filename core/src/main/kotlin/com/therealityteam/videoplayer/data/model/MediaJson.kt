@@ -170,7 +170,7 @@ object MediaJson {
         s.token?.let { put("token", it) }
         putOpt("serverUserId", s.serverUserId)
         put("enabled", s.enabled)
-        if (s.type == SourceType.EMBY) put("includeInLibrary", s.includeInLibrary)
+        if (s.type.hasServerLibraries) put("includeInLibrary", s.includeInLibrary)
         put("addedAt", s.addedAt)
     }
 

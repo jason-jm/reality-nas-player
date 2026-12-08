@@ -61,6 +61,25 @@ data class ScreenPose(
      */
     fun reachesBar(): Boolean = footBelowEye() > BAR_REACH_DEG
 
+    /** Visible subtitle lanes, from the top to the bottom of the screen in normalized coordinates.
+     * On a near giant screen the physical edge can be outside the viewer's forward field of view. */
+    fun captionLanes(controlsShown: Boolean): ClosedFloatingPointRange<Float> {
+        val distance = hypot(x, z)
+        fun screenFraction(angle: Double): Float {
+            val elevation = STANDING_EYE + distance * kotlin.math.tan(Math.toRadians(angle))
+            return ((y + height / 2 - elevation) / height).toFloat().coerceIn(0f, 1f)
+        }
+        val top = screenFraction(18.0)
+        val bottom = screenFraction(if (controlsShown) -10.0 else -18.0)
+        return if (bottom > top) top..bottom else 0f..1f
+    }
+
+    /** Keep a positioned bitmap caption within the forward 60° when a screen fills the viewer's periphery. */
+    fun captionColumns(): ClosedFloatingPointRange<Float> {
+        val halfWidth = (hypot(x, z) * kotlin.math.tan(Math.toRadians(30.0)).toFloat() / width).coerceIn(0f, .5f)
+        return (.5f - halfWidth)..(.5f + halfWidth)
+    }
+
     companion object {
         /** A standing viewer's eye above the floor — the emulator's, and so every screenshot's. */
         const val STANDING_EYE = 1.64f
@@ -80,8 +99,15 @@ enum class ViewingSeat(@StringRes val label: Int) {
     RIGHT_WINDOW(R.string.pc_seat_right_window),
 }
 
+enum class SeatDistance(@StringRes val label: Int, val step: Int) {
+    NEAR(R.string.pc_seat_near, -1), STANDARD(R.string.pc_seat_standard, 0), FAR(R.string.pc_seat_far, 1);
+    companion object {
+        fun saved(value: String?) = entries.firstOrNull { it.name == value } ?: STANDARD
+    }
+}
+
 /** Centre of an authored chair on the room's seating floor, in glTF coordinates. */
-data class Chair(val seat: ViewingSeat, val x: Float, val z: Float)
+data class Chair(val seat: ViewingSeat, val x: Float, val z: Float, val modelYaw: Float = 0f)
 
 data class SeatPose(val x: Float, val y: Float, val z: Float, val yaw: Float) {
     /** Apply the model holder's transform, R(yaw) · scale · (point − seat). */
@@ -119,29 +145,67 @@ data class Environment(
     /** The screen the film can play on here, or null where it stays in its window. */
     val screen: Screen? = null,
     val otherChairs: List<Chair> = emptyList(),
+    val rowDepth: Float = 0f,
+    val rowRise: Float = 0f,
+    val joinedSeatRow: Boolean = false,
+    val layout: CinemaLayout? = null,
 ) {
+    val hasSeatDistances get() = layout != null || rowDepth > 0f
+
     val seatChoices: List<ViewingSeat>
         get() = ViewingSeat.entries.filter { it == ViewingSeat.CENTER || otherChairs.any { chair -> chair.seat == it } }
+
+    @StringRes fun seatLabel(seat: ViewingSeat): Int = when (id) {
+        "alpine_lake_house" -> when (seat) {
+            ViewingSeat.LEFT -> R.string.seat_lake_windows
+            ViewingSeat.RIGHT -> R.string.seat_hearth
+            else -> R.string.seat_living_area
+        }
+        "harbor_drydock" -> when (seat) {
+            ViewingSeat.LEFT -> R.string.seat_pontoon
+            ViewingSeat.RIGHT -> R.string.seat_workshop
+            else -> R.string.seat_quayside
+        }
+        else -> seat.label
+    }
 
     fun savedSeat(key: String?): ViewingSeat =
         otherChairs.firstOrNull { it.seat.name == key }?.seat ?: ViewingSeat.CENTER
 
-    fun seatPose(seat: ViewingSeat): SeatPose {
-        val chair = otherChairs.firstOrNull { it.seat == seat } ?: return SeatPose(seatX, seatY, seatZ, yaw)
-        val turn = screen?.let { Math.toDegrees(atan2(it.x - chair.x, chair.z - it.z).toDouble()).toFloat() } ?: yaw
-        return SeatPose(chair.x, seatY, chair.z, turn)
+    fun seatPose(seat: ViewingSeat, distance: SeatDistance = SeatDistance.STANDARD): SeatPose {
+        val chair = otherChairs.firstOrNull { it.seat == seat }
+        val row = layout?.rows?.get(distance.ordinal)
+        val location = layout?.places?.get(seat to distance)
+        val x = location?.x ?: ((chair?.x ?: seatX) * (row?.spread ?: 1f))
+        val z = if (row != null) requireNotNull(screen).z + (location?.depth ?: row.depth) else (chair?.z ?: seatZ) + distance.step * rowDepth
+        val y = location?.floor ?: row?.floor ?: (seatY + distance.step * rowRise)
+        val turn = if (chair == null && location == null) yaw else screen?.let {
+            Math.toDegrees(atan2(it.x - x, z - it.z).toDouble()).toFloat()
+        } ?: yaw
+        return SeatPose(x, y, z, turn)
     }
 
-    fun origin(seat: ViewingSeat = ViewingSeat.CENTER): FloatArray =
-        seatPose(seat).stagePoint(0f, 0f, 0f, scale)
+    /** The original meshes were baked in world coordinates, so rotate about the authored seat. */
+    fun chairTransform(seat: ViewingSeat, distance: SeatDistance): SeatPose {
+        if (layout == null) return SeatPose(0f, rowRise * distance.step, rowDepth * distance.step, 0f)
+        val chair = otherChairs.firstOrNull { it.seat == seat }
+        val pose = seatPose(seat, distance)
+        val angle = -pose.yaw - (chair?.modelYaw ?: 0f)
+        val pivot = SeatPose(chair?.x ?: seatX, seatY, chair?.z ?: seatZ, angle)
+        val t = pivot.stagePoint(0f, 0f, 0f, 1f)
+        return SeatPose(pose.x + t[0], pose.y + t[1], pose.z + t[2], angle)
+    }
+
+    fun origin(seat: ViewingSeat = ViewingSeat.CENTER, distance: SeatDistance = SeatDistance.STANDARD): FloatArray =
+        seatPose(seat, distance).stagePoint(0f, 0f, 0f, scale)
 
     /**
      * Where [screen] lands on the stage — moved as the model is, R(yaw)·(scale·(screen − seat)), and
      * turned with it — or null where there is none.
      */
-    fun screenPose(seat: ViewingSeat = ViewingSeat.CENTER): ScreenPose? {
+    fun screenPose(seat: ViewingSeat = ViewingSeat.CENTER, distance: SeatDistance = SeatDistance.STANDARD): ScreenPose? {
         val sc = screen ?: return null
-        val pose = seatPose(seat)
+        val pose = seatPose(seat, distance)
         val (x, y, z) = pose.stagePoint(sc.x, sc.y, sc.z, scale)
         val width = sc.width * scale
         return ScreenPose(x, y, z, pose.yaw + sc.facing, width, width / sc.aspect, sc.backing)
@@ -156,12 +220,19 @@ data class Environment(
  * Earth is NASA's, credited.
  */
 object Environments {
+    val darkCinema = Environment(
+        id = "dark_cinema", label = R.string.pc_space_cinema, thumb = R.drawable.env_private_theater,
+        source = EnvSource.Asset("env/dark_cinema_seat.glb"), rowDepth = 1.7f,
+        screen = Screen(x = 0f, y = 2.0f, z = -5.5f, width = 5.4f, facing = 0f, backing = true),
+    )
+
 
     const val DEFAULT_ID = "private_theater"
 
     val all: List<Environment> = listOf(
         Environment(
             id = "private_theater",
+            rowDepth = 1.70f, rowRise = 0.36f, joinedSeatRow = true,
             label = R.string.env_private_theater,
             thumb = R.drawable.env_private_theater,
             source = EnvSource.Asset("env/private_theater.glb"),
@@ -177,57 +248,47 @@ object Environments {
             screen = Screen(x = 0f, y = 2.0798f, z = 0.07f, width = 5.4f, facing = 0f, aspect = 2.39f, backing = true),
         ),
         Environment(
-            id = "village_night",
-            label = R.string.env_village_night,
-            thumb = R.drawable.env_village_night,
+            id = "village_night", label = R.string.env_village_night, thumb = R.drawable.env_village_night,
             source = EnvSource.Asset("env/village_night.glb"),
-            // Ours, built in Blender (tools/envbake/scenes/village_night.py) after the user's references: an open-air screen
-            // in a hill village's square at night, baked in light layers — the moon, and the village's lanterns and
-            // windows for 灯光 to switch, the film's light on the cobbles. A timber armchair on a jute rug, 8.6 m from a
-            // 5.4 m screen (35° wide).
-            seatX = 0f, seatY = 0f, seatZ = 0f, yaw = 0f,
-            // The canvas in its timber frame, the film two centimetres in front of it on the dark backing.
-            screen = Screen(x = 0f, y = 2.2f, z = -8.58f, width = 5.4f, facing = 0f, aspect = 2f, backing = true),
-            otherChairs = listOf(Chair(ViewingSeat.LEFT, -2.10f, -0.70f), Chair(ViewingSeat.RIGHT, 1.75f, -1.30f)),
+            screen = layout("village_night").screen, layout = layout("village_night"),
+            otherChairs = listOf(Chair(ViewingSeat.LEFT, -2.10f, -0.70f, -70f), Chair(ViewingSeat.RIGHT, 1.75f, -1.30f, 72f)),
         ),
         Environment(
-            id = "space_lounge",
-            label = R.string.env_space_lounge,
-            thumb = R.drawable.env_space_lounge,
+            id = "space_lounge", label = R.string.env_space_lounge, thumb = R.drawable.env_space_lounge,
             source = EnvSource.Asset("env/space_lounge.glb"),
-            // Ours, built in Blender (tools/envbake/scenes/space_lounge.py) after the user's references: a station's
-            // observation lounge under the Earth and the Milky Way, baked in light layers — the Earth's light, and the
-            // lounge's own lines, lamps and uplit planters for 灯光 to switch, the film's light on the marble. A velvet
-            // club chair in the middle of the hall, 11.5 m from a 6 m screen (29° wide). The Earth in its windows is NASA's
-            // Blue Marble map on a sphere, credited as NASA asks.
-            seatX = 0f, seatY = 0f, seatZ = 0f, yaw = 0f,
-            credit = Credit(
-                title = "Blue Marble: Next Generation",
-                author = "NASA Earth Observatory",
-                licence = "NASA imagery, free to use with credit",
-                url = "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
-            ),
-            // The screen in its dark panel at the hall's end, the film two centimetres in front of it on the backing.
-            screen = Screen(x = 0f, y = 2.45f, z = -11.45f, width = 6f, facing = 0f, aspect = 2f, backing = true),
+            credit = Credit("Blue Marble: Next Generation", "NASA Earth Observatory", "NASA imagery, free to use with credit",
+                "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/"),
+            screen = layout("space_lounge").screen, layout = layout("space_lounge"),
             otherChairs = listOf(
-                Chair(ViewingSeat.LEFT_WINDOW, -3.12f, -4.60f), Chair(ViewingSeat.LEFT, -1.90f, -4.35f),
-                Chair(ViewingSeat.RIGHT, 1.90f, -4.35f), Chair(ViewingSeat.RIGHT_WINDOW, 3.12f, -4.60f),
+                Chair(ViewingSeat.LEFT_WINDOW, -3.12f, -4.60f, 4f), Chair(ViewingSeat.LEFT, -1.90f, -4.35f),
+                Chair(ViewingSeat.RIGHT, 1.90f, -4.35f), Chair(ViewingSeat.RIGHT_WINDOW, 3.12f, -4.60f, -4f),
             ),
         ),
         Environment(
-            id = "desert_camp",
-            label = R.string.env_desert_camp,
-            thumb = R.drawable.env_desert_camp,
+            id = "desert_camp", label = R.string.env_desert_camp, thumb = R.drawable.env_desert_camp,
             source = EnvSource.Asset("env/desert_camp.glb"),
-            // Ours, built in Blender (tools/envbake/scenes/desert_camp.py) after the user's references: the high desert at
-            // dusk among Joshua trees and granite boulders, baked in light layers — the dusk sky and its afterglow, and the
-            // trailer's lamps and the lanterns for 灯光 to switch, the film's light on the sand. A wooden armchair on a woven
-            // rug, 8.8 m from a 4.6 m screen (29° wide).
-            seatX = 0f, seatY = 0f, seatZ = 0f, yaw = 0f,
-            // The screen on its frame, the film two centimetres in front of it on the backing.
-            screen = Screen(x = 0f, y = 2.03f, z = -8.77f, width = 4.6f, facing = 0f, aspect = 2f, backing = true),
+            screen = layout("desert_camp").screen, layout = layout("desert_camp"),
         ),
+        authoredSpace("grand_format", R.string.env_grand_format, R.drawable.env_grand_format),
+        authoredSpace("deco_palace", R.string.env_deco_palace, R.drawable.env_deco_palace),
+        authoredSpace("alpine_lake_house", R.string.env_alpine_lake_house, R.drawable.env_alpine_lake_house),
+        authoredSpace("harbor_drydock", R.string.env_harbor_drydock, R.drawable.env_harbor_drydock),
     )
+
+    private fun layout(id: String) = CinemaLayout.rooms.getValue(id)
+
+    private fun authoredSpace(id: String, @StringRes label: Int, @DrawableRes thumb: Int): Environment {
+        val plan = layout(id)
+        val middle = plan.rows[SeatDistance.STANDARD.ordinal]
+        val z = plan.screen.z + middle.depth
+        val seats = listOf(ViewingSeat.LEFT, ViewingSeat.RIGHT).map { seat ->
+            val anchor = plan.places[seat to SeatDistance.STANDARD]
+            val x = anchor?.x ?: ((if (seat == ViewingSeat.LEFT) -2 else 2) * plan.seatPitch)
+            Chair(seat, x, anchor?.let { plan.screen.z + it.depth } ?: z)
+        }
+        return Environment(id, label, thumb, EnvSource.Asset("env/$id.glb"), seatY = middle.floor, seatZ = z,
+            screen = plan.screen, otherChairs = seats, layout = plan)
+    }
 
     fun byId(id: String?): Environment? = all.firstOrNull { it.id == id }
 

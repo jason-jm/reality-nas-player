@@ -96,7 +96,8 @@ class SpatialApplication : Application() {
         // Long-lived scope shared across the Shared-Space and Full-Space composable trees.
         GlobalContext.get().createScope(AURA_SESSION_SCOPE_ID, named(AURA_SESSION_SCOPE_ID))
         // Force settings init so a saved TMDB key is applied to scraping at startup.
-        GlobalContext.get().get<SettingsRepository>()
+        com.therealityteam.videoplayer.data.source.JellyfinClient.deviceId =
+            "pico-" + GlobalContext.get().get<SettingsRepository>().get().deviceId
         startSync()
         startCast()
         launch(::mainApp)

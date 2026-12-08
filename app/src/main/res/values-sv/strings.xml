@@ -180,6 +180,16 @@
     <string name="env_village_night">Bytorget</string>
     <string name="env_space_lounge">Rymdlounge</string>
     <string name="env_desert_camp">Ökenläger</string>
+    <string name="env_grand_format">Stora biosalongen</string>
+    <string name="env_deco_palace">Art déco-palatset</string>
+    <string name="env_alpine_lake_house">Vardagsrummet vid alpsjön</string>
+    <string name="env_harbor_drydock">Hamnvarvet</string>
+    <string name="seat_lake_windows">Vid sjöfönstret</string>
+    <string name="seat_living_area">Vardagsrummet</string>
+    <string name="seat_hearth">Vid brasan</string>
+    <string name="seat_pontoon">Flytbryggan</string>
+    <string name="seat_quayside">På kajen</string>
+    <string name="seat_workshop">Vid verkstaden</string>
     <string name="env_file">Modellfil</string>
     <string name="pc_space_environment">Platser</string>
     <string name="pc_auto">Auto</string>

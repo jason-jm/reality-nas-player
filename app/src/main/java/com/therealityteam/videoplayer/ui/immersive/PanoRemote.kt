@@ -40,7 +40,6 @@ import com.pico.spatial.ui.design.ToggleIconButton
 import com.pico.spatial.ui.design.ToggleIconButtonDefaults
 import com.pico.spatial.ui.design.VerticalDivider
 import com.pico.spatial.ui.platform.Material
-import com.pico.spatial.ui.foundation.material.backgroundMaterial
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.therealityteam.videoplayer.R
 import com.therealityteam.videoplayer.data.playback.PlaybackState
@@ -49,8 +48,9 @@ import com.therealityteam.videoplayer.ui.player.LocalPlaybackHint
 import com.therealityteam.videoplayer.ui.player.PLAYBACK_CONTROLS_WIDTH
 import com.therealityteam.videoplayer.ui.player.PlaybackControls
 import com.therealityteam.videoplayer.ui.player.PlaybackViewModel
-import com.therealityteam.videoplayer.ui.player.barMenuOpen
-import com.therealityteam.videoplayer.ui.player.closeBarMenus
+import com.therealityteam.videoplayer.ui.player.BarPlate
+import com.therealityteam.videoplayer.ui.player.playbackSurfaceColor
+import com.therealityteam.videoplayer.ui.player.dismissOpenBarMenu
 import com.therealityteam.videoplayer.ui.player.playbackHint
 import com.therealityteam.videoplayer.ui.player.rememberPlaybackHintState
 
@@ -81,8 +81,8 @@ fun PanoRemote(vm: PlaybackViewModel, onLeave: () -> Unit) {
         if (requestedMenu != null || requestedScrub != null) expanded = true
     }
     com.therealityteam.videoplayer.ui.SystemBack(what = "panorama remote") {
+        if (vm.dismissOpenBarMenu()) return@SystemBack
         when {
-            expanded && barMenuOpen() -> closeBarMenus()
             expanded -> expanded = false
             turning -> vm.remoteTurning.value = false
             choosing -> vm.remoteFormat.value = false
@@ -90,13 +90,7 @@ fun PanoRemote(vm: PlaybackViewModel, onLeave: () -> Unit) {
         }
     }
     if (expanded) {
-        Box(
-            modifier = Modifier
-                .width(PLAYBACK_CONTROLS_WIDTH)
-                .clip(RoundedCornerShape(28.dp))
-                .backgroundMaterial(style = Material.Thick)
-                .padding(6.dp),
-        ) {
+        BarPlate(Modifier.width(PLAYBACK_CONTROLS_WIDTH)) {
             PlaybackControls(
                 vm = vm, isPlaying = playing, position = position, duration = duration,
                 immersive = true, cinemaDim = false, environment = null,
@@ -118,7 +112,7 @@ fun PanoRemote(vm: PlaybackViewModel, onLeave: () -> Unit) {
                     modifier = Modifier
                         .width(FORMAT_WIDTH)
                         .clip(RoundedCornerShape(24.dp))
-                        .backgroundMaterial(style = Material.Thick)
+                        .background(playbackSurfaceColor)
                         .padding(12.dp),
                 ) {
                     com.therealityteam.videoplayer.ui.player.PanoFormatTiles(vm, layout, columns = FORMAT_COLUMNS)
@@ -128,7 +122,7 @@ fun PanoRemote(vm: PlaybackViewModel, onLeave: () -> Unit) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(24.dp))
-                        .backgroundMaterial(style = Material.Thick)
+                        .background(playbackSurfaceColor)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -147,7 +141,7 @@ fun PanoRemote(vm: PlaybackViewModel, onLeave: () -> Unit) {
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(28.dp))
-                    .backgroundMaterial(style = Material.Thick)
+                    .background(playbackSurfaceColor)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

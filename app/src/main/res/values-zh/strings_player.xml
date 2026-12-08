@@ -123,4 +123,5 @@
     <string name="pc_pano_roll_right">右旋</string>
     <string name="pc_pano_level">放平</string>
     <string name="pc_pano_level_hint">地平线不正时用，每次 5°，按影片记住</string>
+    <string name="pc_controls_auto_hide">播放时自动收起播控条</string>
 </resources>

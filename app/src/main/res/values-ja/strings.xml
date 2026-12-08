@@ -172,6 +172,16 @@
     <string name="env_village_night">村の広場</string>
     <string name="env_space_lounge">宇宙ラウンジ</string>
     <string name="env_desert_camp">砂漠のキャンプ</string>
+    <string name="env_grand_format">大スクリーンシアター</string>
+    <string name="env_deco_palace">アールデコの宮殿</string>
+    <string name="env_alpine_lake_house">雪山の湖畔リビング</string>
+    <string name="env_harbor_drydock">港の造船所</string>
+    <string name="seat_lake_windows">湖側の窓辺</string>
+    <string name="seat_living_area">リビング</string>
+    <string name="seat_hearth">暖炉のそば</string>
+    <string name="seat_pontoon">浮き桟橋</string>
+    <string name="seat_quayside">岸壁</string>
+    <string name="seat_workshop">工房側</string>
     <string name="env_file">モデルファイル</string>
     <string name="pc_space_environment">環境</string>
     <string name="pc_auto">自動</string>

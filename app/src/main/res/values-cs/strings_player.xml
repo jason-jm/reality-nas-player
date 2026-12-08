@@ -135,4 +135,5 @@
     <string name="pc_pano_roll_right">Naklonit vpravo</string>
     <string name="pc_pano_level">Vyrovnat</string>
     <string name="pc_pano_level_hint">Pro křivý horizont: 5° na stisk, uloží se pro tento film</string>
+    <string name="pc_controls_auto_hide">Automaticky skrývat ovládání přehrávání</string>
 </resources>

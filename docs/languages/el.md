@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [日本語](ja.md) · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[Λήψη υπογεγραμμένου APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[Λήψη υπογεγραμμένου APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![Reality NAS Player · PICO Space Pro](../showcase/features/en/key-art-landscape.webp)
 
@@ -34,9 +34,11 @@
 
 ![Μορφές βίντεο, υπότιτλοι και ήχος](../showcase/features/en/05-subtitles-audio.webp)
 
-## Τέσσερις αίθουσες VR
+## Οκτώ χώροι προβολής σε VR
 
 Το διαστημικό σαλόνι έχει πέντε θέσεις, δύο δίπλα στα παράθυρα. Προβάλετε την ταινία και στον ιδιωτικό κινηματογράφο, στην πλατεία του χωριού ή στην κατασκήνωση στην έρημο.
+
+Αίθουσα γιγαντοοθόνης · Παλάτι αρ ντεκό · Καθιστικό στην αλπική λίμνη · Ναυπηγείο του λιμανιού
 
 ![Τέσσερις αίθουσες VR](../showcase/features/en/06-vr-cinemas.webp)
 
@@ -46,4 +48,4 @@
 
 ![Αναπαραγωγή VR180 και 360°](../showcase/features/en/07-panoramic-video.webp)
 
-[Λήψη υπογεγραμμένου APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[Λήψη υπογεγραμμένου APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

@@ -19,7 +19,10 @@ enum class ProjectionMode {
 }
 
 /** Where a library item comes from. */
-enum class SourceType { LOCAL, SMB, WEBDAV, DLNA, NFS, JELLYFIN, PLEX, EMBY, FTP, SFTP }
+enum class SourceType {
+    LOCAL, SMB, WEBDAV, DLNA, NFS, JELLYFIN, PLEX, EMBY, FTP, SFTP;
+    val hasServerLibraries get() = this == JELLYFIN || this == EMBY
+}
 
 /** Result state of the scraping pipeline for an item. */
 enum class ScrapeStatus { PENDING, MATCHED, UNMATCHED, ERROR }
@@ -70,9 +73,9 @@ data class MediaSourceConfig(
     val serverUserId: String? = null,
     val enabled: Boolean = true,
     val addedAt: Long = 0L,
-    val includeInLibrary: Boolean = type != SourceType.EMBY,
+    val includeInLibrary: Boolean = !type.hasServerLibraries,
 ) {
-    val directEmby: Boolean get() = type == SourceType.EMBY && !includeInLibrary
+    val directEmby: Boolean get() = type.hasServerLibraries && !includeInLibrary
 }
 
 /** Per-file playback resume + watched state. */

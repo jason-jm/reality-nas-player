@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">Piilota säätimet</string>
+    <string name="pc_default_space">Aseta oletuskatselutilaksi</string>
+    <string name="pc_seat_distance">Istuimen etäisyys</string>
+    <string name="pc_seat_near">Lähellä</string>
+    <string name="pc_seat_standard">Tavallinen</string>
+    <string name="pc_seat_far">Kaukana</string>
+    <string name="wall_server_libraries">Selaa palvelimen kirjastoja</string>
+
+
+
+</resources>

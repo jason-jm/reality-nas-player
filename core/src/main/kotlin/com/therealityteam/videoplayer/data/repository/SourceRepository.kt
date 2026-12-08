@@ -26,7 +26,7 @@ interface SourceRepository {
     }
     fun setIncludeInLibrary(id: String, include: Boolean): MediaSourceConfig? {
         val current = get(id) ?: return null
-        if (current.type != SourceType.EMBY || current.includeInLibrary == include) return null
+        if (!current.type.hasServerLibraries || current.includeInLibrary == include) return null
         return current.copy(includeInLibrary = include).also(::upsert)
     }
 

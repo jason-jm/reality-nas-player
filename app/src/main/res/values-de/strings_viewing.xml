@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">Bedienleiste ausblenden</string>
+    <string name="pc_default_space">Als Standard-Kinoraum verwenden</string>
+    <string name="pc_seat_distance">Sitzabstand</string>
+    <string name="pc_seat_near">Nah</string>
+    <string name="pc_seat_standard">Standard</string>
+    <string name="pc_seat_far">Weit</string>
+    <string name="wall_server_libraries">Nach Serverbibliothek durchsuchen</string>
+
+
+
+</resources>

@@ -179,6 +179,16 @@
     <string name="env_village_night">ลานหมู่บ้าน</string>
     <string name="env_space_lounge">เลานจ์อวกาศ</string>
     <string name="env_desert_camp">แคมป์กลางทะเลทราย</string>
+    <string name="env_grand_format">โรงภาพยนตร์จอยักษ์</string>
+    <string name="env_deco_palace">วังอาร์ตเดโค</string>
+    <string name="env_alpine_lake_house">ห้องนั่งเล่นริมทะเลสาบบนเทือกเขา</string>
+    <string name="env_harbor_drydock">อู่ต่อเรือริมท่า</string>
+    <string name="seat_lake_windows">ริมหน้าต่างฝั่งทะเลสาบ</string>
+    <string name="seat_living_area">ส่วนนั่งเล่น</string>
+    <string name="seat_hearth">ข้างเตาผิง</string>
+    <string name="seat_pontoon">ท่าเทียบเรือลอยน้ำ</string>
+    <string name="seat_quayside">ริมท่า</string>
+    <string name="seat_workshop">ข้างโรงซ่อม</string>
     <string name="env_file">ไฟล์โมเดล</string>
     <string name="pc_space_environment">สถานที่</string>
     <string name="pc_auto">อัตโนมัติ</string>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">Ascunde comenzile</string>
+    <string name="pc_default_space">Setează ca sală implicită</string>
+    <string name="pc_seat_distance">Distanța scaunului</string>
+    <string name="pc_seat_near">Aproape</string>
+    <string name="pc_seat_standard">Standard</string>
+    <string name="pc_seat_far">Departe</string>
+    <string name="wall_server_libraries">Răsfoiește bibliotecile serverului</string>
+
+
+
+</resources>

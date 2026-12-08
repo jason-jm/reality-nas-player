@@ -50,7 +50,10 @@ ap.add_argument("--sided", choices=["single", "double"], default="single",
                 help="single: back faces culled (B3110, high level: 4.68 → 3.89 ms GPU, 52 → 2 missed frames)")
 ap.add_argument("--view", choices=["seat", "surface"], default="seat",
                 help="gloss as seen from the scene's camera (the seat) or from straight above each surface")
+ap.add_argument("--instance-chairs", action="store_true", help="reuse central and side chair upholstery atlases across a raked auditorium")
 a = ap.parse_args(argv)
+if a.instance_chairs:
+    sys.stdout.reconfigure(line_buffering=True)
 os.makedirs(a.out, exist_ok=True)
 
 bpy.ops.wm.open_mainfile(filepath=a.blend)
@@ -122,10 +125,23 @@ G_SIZE = lambda g: gsize.get(g, a.size)
 G_MARGIN = lambda g: gmargin.get(g, a.margin) / G_SIZE(g)  # the packing gap, as a fraction of the atlas
 G_HAS = lambda g, layer: g not in glayers or ("amb" if layer.startswith("amb") else layer) in glayers[g]
 meshes = [o for o in scene.objects if o.type == 'MESH' and o not in FX]
+# Chairs share their high-resolution upholstery maps. All physical chairs remain in the
+# scene as occluders throughout the bake, so every tread receives the correct shadows.
+chair_instances = {}
+chair_masters = {}
+if a.instance_chairs:
+    for group, column in (("seat_core", 0), ("seat_wing", 7)):
+        master = scene.objects[f"chair_r02_c{column:+03d}"]
+        inverse = master.matrix_world.inverted()
+        chairs = [o for o in meshes if o.name.startswith("chair_r")
+                  and ((abs(int(o.name.split("_c")[1])) < 4) == (column == 0))]
+        chair_instances[group] = [(o.matrix_world @ inverse, "viewing_seat" in o) for o in chairs]
+        meshes = [o for o in meshes if o not in chairs or o == master]
+        chair_masters[master.name] = group
 groups = {}
 for o in meshes:
     g = next((name for name, pre in rules if any(o.name.startswith(p) for p in pre)), "room")
-    groups.setdefault(g, []).append(o)
+    groups.setdefault(chair_masters.get(o.name, g), []).append(o)
 print("BAKE groups", {g: len(v) for g, v in groups.items()})
 
 joined = {}
@@ -238,6 +254,33 @@ if ZONES:
         print("BAKE derived", g, "amb, still")
 
 # ---- the places: per group a mesh per layer on the same geometry, each its atlas, unlit; the effects as they are
+# Rebuild the compact draw mesh once with shared UVs. Only the selectable seats need
+# the close-up stitching profile; other identical chairs use a UV-preserving reduced mesh.
+for group, placements in chair_instances.items():
+    master = joined[group]
+    decimated = master.copy()
+    scene.collection.objects.link(decimated)
+    modifier = decimated.modifiers.new("Distant upholstery", "DECIMATE")
+    modifier.ratio = 0.43
+    coarse = bpy.data.meshes.new_from_object(decimated.evaluated_get(bpy.context.evaluated_depsgraph_get()),
+                                             preserve_all_data_layers=True, depsgraph=bpy.context.evaluated_depsgraph_get())
+    bpy.data.objects.remove(decimated, do_unlink=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    instances = []
+    for matrix, detailed in placements:
+        instance = bpy.data.objects.new("packed chair", master.data if detailed else coarse)
+        scene.collection.objects.link(instance)
+        instance.matrix_world = matrix
+        instance.select_set(True)
+        instances.append(instance)
+    # Joining bakes transforms into the active object's space; restore world coordinates first.
+    bpy.context.view_layer.objects.active = instances[0]
+    bpy.ops.object.join()
+    packed = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    master.hide_render = True
+    joined[group] = packed
+
 for o in [o for o in scene.objects if o.type in ('LIGHT', 'CAMERA')]: bpy.data.objects.remove(o)
 unlit = set()
 

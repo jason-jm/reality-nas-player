@@ -180,6 +180,16 @@
     <string name="env_village_night">Πλατεία του χωριού</string>
     <string name="env_space_lounge">Διαστημικό σαλόνι</string>
     <string name="env_desert_camp">Κατασκήνωση στην έρημο</string>
+    <string name="env_grand_format">Αίθουσα γιγαντοοθόνης</string>
+    <string name="env_deco_palace">Παλάτι αρ ντεκό</string>
+    <string name="env_alpine_lake_house">Καθιστικό στην αλπική λίμνη</string>
+    <string name="env_harbor_drydock">Ναυπηγείο του λιμανιού</string>
+    <string name="seat_lake_windows">Παράθυρα στη λίμνη</string>
+    <string name="seat_living_area">Καθιστικό</string>
+    <string name="seat_hearth">Στο τζάκι</string>
+    <string name="seat_pontoon">Πλωτή προβλήτα</string>
+    <string name="seat_quayside">Στην αποβάθρα</string>
+    <string name="seat_workshop">Δίπλα στο συνεργείο</string>
     <string name="env_file">Μοντέλο</string>
     <string name="pc_space_environment">Χώροι</string>
     <string name="pc_auto">Αυτόματο</string>

@@ -4,7 +4,7 @@ Identifique filmes, organize episódios e assista ao seu NAS no **PICO Space Pro
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [日本語](ja.md) · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[Baixar o APK assinado · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[Baixar o APK assinado · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![Reality NAS Player · PICO Space Pro](../showcase/features/en/key-art-landscape.webp)
 
@@ -34,9 +34,11 @@ Arquivos reconhecidos incluem MKV, MP4, M4V, MOV, AVI, WebM, TS, M2TS, MTS, MPG,
 
 ![Formatos de vídeo, legendas e áudio](../showcase/features/en/05-subtitles-audio.webp)
 
-## Quatro salas em RV
+## Oito ambientes para assistir a filmes em RV
 
 O salão espacial tem cinco lugares, dois junto às janelas. Você também pode assistir no cinema privado, na praça da vila ou no acampamento no deserto.
+
+Sala de ecrã gigante · Palácio Art Déco · Sala de estar no lago alpino · Estaleiro do porto
 
 ![Quatro salas em RV](../showcase/features/en/06-vr-cinemas.webp)
 
@@ -46,4 +48,4 @@ Vire a cabeça para explorar a cena. Use estéreo lado a lado ou de cima para ba
 
 ![Vídeo VR180 e em 360°](../showcase/features/en/07-panoramic-video.webp)
 
-[Baixar o APK assinado · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[Baixar o APK assinado · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

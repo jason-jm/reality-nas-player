@@ -131,4 +131,5 @@
     <string name="pc_pano_roll_right">Roll right</string>
     <string name="pc_pano_level">Level</string>
     <string name="pc_pano_level_hint">For a crooked horizon: 5° a press, kept for this film</string>
+    <string name="pc_controls_auto_hide">Auto-hide playback controls</string>
 </resources>

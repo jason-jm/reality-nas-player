@@ -131,4 +131,5 @@
     <string name="pc_pano_roll_right">Κλίση δεξιά</string>
     <string name="pc_pano_level">Οριζοντίωση</string>
     <string name="pc_pano_level_hint">Για στραβό ορίζοντα: 5° ανά πάτημα, διατηρείται για αυτή την ταινία</string>
+    <string name="pc_controls_auto_hide">Αυτόματη απόκρυψη χειριστηρίων αναπαραγωγής</string>
 </resources>

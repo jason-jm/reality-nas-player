@@ -131,4 +131,5 @@
     <string name="pc_pano_roll_right">Hæld til højre</string>
     <string name="pc_pano_level">Ret op</string>
     <string name="pc_pano_level_hint">Til en skæv horisont: 5° pr. tryk, gemmes for denne film</string>
+    <string name="pc_controls_auto_hide">Skjul automatisk afspilningsknapperne</string>
 </resources>

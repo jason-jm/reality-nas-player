@@ -64,6 +64,10 @@ class EnvironmentScene {
     private var shown: Environment? = null
     private val activeSeat = MutableStateFlow(ViewingSeat.CENTER)
     val viewingSeat = activeSeat.asStateFlow()
+    private val activeDistance = MutableStateFlow(SeatDistance.STANDARD)
+    val seatDistance = activeDistance.asStateFlow()
+    private val seatAnchors = mutableMapOf<String, Entity>()
+    private val seatFloorVariants = mutableMapOf<String, Entity>()
     private var model: Entity? = null
     private var ibl: TextureResource? = null
     private var lightLevel = Float.NaN
@@ -150,14 +154,14 @@ class EnvironmentScene {
      * that cannot be read leaves the place before it.
      */
     @MainThread
-    suspend fun show(env: Environment?, reveal: Boolean = true, seat: ViewingSeat = ViewingSeat.CENTER) {
+    suspend fun show(env: Environment?, reveal: Boolean = true, seat: ViewingSeat = ViewingSeat.CENTER, distance: SeatDistance = SeatDistance.STANDARD) {
         if (env == null) {
             clear()
             return
         }
         if (isShown(env)) {
             letGo()
-            place(env, seat)
+            place(env, seat, distance)
             light(env)
             shown = env
             if (reveal) root.enabled = true
@@ -171,7 +175,7 @@ class EnvironmentScene {
         when {
             reading === read -> {
                 reading = null
-                if (loaded != null) attach(env, loaded, reveal, read.started, seat)
+                if (loaded != null) attach(env, loaded, reveal, read.started, seat, distance)
             }
             isShown(env) -> if (reveal) root.enabled = true
         }
@@ -213,7 +217,7 @@ class EnvironmentScene {
         }
     }
 
-    private fun attach(env: Environment, loaded: Entity, reveal: Boolean, started: Long, seat: ViewingSeat) {
+    private fun attach(env: Environment, loaded: Entity, reveal: Boolean, started: Long, seat: ViewingSeat, distance: SeatDistance) {
         clear()
         model = loaded
         holder.addChild(loaded)
@@ -221,7 +225,7 @@ class EnvironmentScene {
         if (roomLight != 1f) applyLight()
         makeRealtimeLights()
         if (houseLayers.isNotEmpty()) applyHouseLights()
-        place(env, seat)
+        place(env, seat, distance)
         light(env)
         root.enabled = reveal
         shown = env
@@ -270,21 +274,38 @@ class EnvironmentScene {
     }
 
     @MainThread
-    fun moveToSeat(env: Environment, seat: ViewingSeat): Boolean {
-        if (env != shown || seat == activeSeat.value || seat !in env.seatChoices) return false
-        place(env, seat)
+    fun moveToSeat(env: Environment, seat: ViewingSeat, distance: SeatDistance = activeDistance.value): Boolean {
+        if (env != shown || seat !in env.seatChoices || (seat == activeSeat.value && distance == activeDistance.value)) return false
+        if (env.layout?.hasFixedSeating != true && distance != SeatDistance.STANDARD && seatAnchors[if (env.joinedSeatRow) "ROW" else seat.name] == null) return false
+        place(env, seat, distance)
         return true
     }
 
-    private fun place(env: Environment, seat: ViewingSeat) {
+    private fun place(env: Environment, seat: ViewingSeat, requested: SeatDistance) {
+        val chosen = if (env.joinedSeatRow) "ROW" else seat.name
+        val distance = if (chosen in seatAnchors || env.layout?.hasFixedSeating == true) requested else SeatDistance.STANDARD
+        seatFloorVariants.forEach { (name, variant) ->
+            variant.enabled = (env.layout != null || distance != SeatDistance.STANDARD) &&
+                (name == distance.name || name == chosen || name == chosen + "_" + distance.name)
+        }
+        for ((key, anchor) in seatAnchors) {
+            val change = if (chosen == key) env.chairTransform(seat, distance) else SeatPose(0f, 0f, 0f, 0f)
+            val transform = anchor.components[TransformComponent::class.java]
+                ?: TransformComponent().also { anchor.components.set(it) }
+            transform.setPosition(Vector3(change.x, change.y, change.z))
+            transform.setEulerAngles(EulerAngles(0f, change.yaw, 0f))
+        }
         val t = holder.components[TransformComponent::class.java]
             ?: TransformComponent().also { holder.components.set(it) }
-        val pose = env.seatPose(seat)
-        val o = env.origin(seat)
+        val pose = env.seatPose(seat, distance)
+        val o = env.origin(seat, distance)
         t.setScaleVector(Vector3(env.scale, env.scale, env.scale))
         t.setEulerAngles(EulerAngles(0f, pose.yaw, 0f))
         t.setPosition(Vector3(o[0], o[1], o[2]))
         activeSeat.value = seat
+        activeDistance.value = distance
+        Log.i(TAG, "Seat " + env.id + "/" + seat + " " + distance + "; anchors=" + seatAnchors.keys +
+            " eyeZ=" + pose.z + " screenZ=" + env.screenPose(seat, distance)?.z)
     }
 
     private fun light(env: Environment) {
@@ -336,6 +357,12 @@ class EnvironmentScene {
         var bases = 0
         var loungeFloor: Entity? = null
         fun walk(e: Entity, depth: Int) {
+            val nodeName = e.getName().orEmpty()
+            if (nodeName.startsWith("seat_anchor_")) seatAnchors[nodeName.removePrefix("seat_anchor_")] = e
+            if (nodeName.startsWith("seat_floor_")) {
+                seatFloorVariants[nodeName.removePrefix("seat_floor_")] = e
+                e.enabled = false
+            }
             e.components[ModelComponent::class.java]?.materials?.forEach { m ->
                 runCatching {
                     val name = when (m) {
@@ -605,6 +632,8 @@ class EnvironmentScene {
         loungeReceiver = null // destroyed with the floor
         tints.forEach { t -> runCatching { t.material.close() } }
         tints.clear()
+        seatAnchors.clear()
+        seatFloorVariants.clear()
         houseLayers.forEach { l -> runCatching { l.material.close() } }
         houseLayers.clear()
         ambLayers.forEach { l -> runCatching { l.material.close() } }

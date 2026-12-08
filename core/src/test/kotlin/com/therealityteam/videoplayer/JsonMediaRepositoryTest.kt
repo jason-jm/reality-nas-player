@@ -3,7 +3,9 @@ package com.therealityteam.videoplayer
 import com.therealityteam.videoplayer.data.model.MediaItem
 import com.therealityteam.videoplayer.data.model.MediaJson
 import com.therealityteam.videoplayer.data.model.MediaKind
+import com.therealityteam.videoplayer.data.model.PlaybackProgress
 import com.therealityteam.videoplayer.data.repository.JsonMediaRepository
+import com.therealityteam.videoplayer.data.repository.ProgressSidecar
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -22,6 +24,53 @@ class JsonMediaRepositoryTest {
         id = "id$n", sourceId = "s", path = "smb://nas/video/Movie/Film $n/Film $n.mkv", fileName = "Film $n.mkv",
         title = "Film $n", kind = MediaKind.MOVIE,
     )
+
+    @Test
+    fun directFilePositionsSurviveRestartWithoutCreatingALibrary() {
+        val dir = Files.createTempDirectory("direct-file-resume").toFile()
+        val repo = JsonMediaRepository(dir)
+        val film = item(1)
+        val other = item(2)
+        repo.updateProgress(film.id, 244_000, 598_000)
+        repo.updateProgress(other.id, 48_000, 48_000)
+        assertEquals(244_000L, repo.playbackProgress(film).positionMs)
+        val file = File(dir, "aura/progress.json")
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!file.isFile && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals(2, ProgressSidecar.decode(file.readText()).size)
+
+        val cold = JsonMediaRepository(dir, loadDelayMsForTest = 250)
+        assertEquals(244_000L, cold.playbackProgress(film).positionMs)
+        assertEquals(true, loaded(cold).playbackProgress(other).watched)
+        assertEquals(244_000L, cold.playbackProgress(film).positionMs)
+        assertEquals(PlaybackProgress(), cold.playbackProgress(item(3)))
+        assertEquals(true, cold.all().isEmpty())
+        assertEquals(false, File(dir, "aura/library.json").exists())
+    }
+
+    @Test
+    fun openingADirectFileUsesTheNewestPositionForThatFile() {
+        val dir = Files.createTempDirectory("direct-file-position-order").toFile()
+        val file = File(dir, "aura/progress.json").apply { parentFile!!.mkdirs() }
+        file.writeText(ProgressSidecar.encode(listOf(ProgressSidecar.Entry("id1", 40_000, 120_000, false, 10L))))
+        val repo = loaded(JsonMediaRepository(dir))
+        val newer = PlaybackProgress(77_000, 120_000, false, 20L)
+        assertEquals(newer, repo.playbackProgress(item(1).copy(progress = newer)))
+        repo.upsert(item(1).copy(progress = newer))
+        assertEquals(newer, repo.playbackProgress(item(1)))
+    }
+
+    @Test
+    fun openingAnotherFileAfterRestartKeepsTheMostRecentlyPlayedThousand() {
+        val dir = Files.createTempDirectory("direct-file-position-limit").toFile()
+        val file = File(dir, "aura/progress.json").apply { parentFile!!.mkdirs() }
+        val limit = ProgressSidecar.MAX_ENTRIES
+        file.writeText(ProgressSidecar.encode((1..limit).map { ProgressSidecar.Entry("id" + it, 42_000, 120_000, false, it.toLong()) }))
+        val repo = loaded(JsonMediaRepository(dir))
+        repo.updateProgress("id-new", 65_000, 120_000)
+        assertEquals(42_000L, repo.playbackProgress(item(limit)).positionMs)
+        assertEquals(0L, repo.playbackProgress(item(1)).positionMs)
+    }
 
     @Test
     fun aWriteThatArrivesBeforeTheReadFinishesKeepsEveryItem() {

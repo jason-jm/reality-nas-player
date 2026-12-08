@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">Ukryj sterowanie</string>
+    <string name="pc_default_space">Ustaw jako domyślną salę</string>
+    <string name="pc_seat_distance">Odległość fotela</string>
+    <string name="pc_seat_near">Blisko</string>
+    <string name="pc_seat_standard">Standardowa</string>
+    <string name="pc_seat_far">Daleko</string>
+    <string name="wall_server_libraries">Przeglądaj biblioteki serwera</string>
+
+
+
+</resources>

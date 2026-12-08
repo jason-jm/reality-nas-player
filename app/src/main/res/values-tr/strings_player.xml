@@ -131,4 +131,5 @@
     <string name="pc_pano_roll_right">Sağa yatır</string>
     <string name="pc_pano_level">Düzleştir</string>
     <string name="pc_pano_level_hint">Eğri bir ufuk için: her basışta 5°, bu film için saklanır</string>
+    <string name="pc_controls_auto_hide">Oynatma denetimlerini otomatik gizle</string>
 </resources>

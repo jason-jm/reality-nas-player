@@ -173,6 +173,16 @@
     <string name="env_village_night">小鎮廣場</string>
     <string name="env_space_lounge">太空觀景廳</string>
     <string name="env_desert_camp">沙漠營地</string>
+    <string name="env_grand_format">巨幕影廳</string>
+    <string name="env_deco_palace">裝飾藝術宮殿</string>
+    <string name="env_alpine_lake_house">雪山湖畔客廳</string>
+    <string name="env_harbor_drydock">海港船塢碼頭</string>
+    <string name="seat_lake_windows">湖景窗邊</string>
+    <string name="seat_living_area">起居區</string>
+    <string name="seat_hearth">壁爐旁</string>
+    <string name="seat_pontoon">浮橋上</string>
+    <string name="seat_quayside">碼頭平台</string>
+    <string name="seat_workshop">工坊旁</string>
     <string name="env_file">模型檔案</string>
     <string name="pc_space_environment">虛擬環境</string>
     <string name="pc_auto">自動</string>

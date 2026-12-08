@@ -4,7 +4,7 @@
 
 [English](../../README.md) · **简体中文** · [繁體中文](zh-Hant.md) · [日本語](ja.md) · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[下载正式签名 APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [官网](https://jason-jm.github.io/reality-nas-player/zh.html) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/zh.html?watch=1)
+[下载正式签名 APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [官网](https://jason-jm.github.io/reality-nas-player/zh.html) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/zh.html?watch=1)
 
 ![PICO Space Pro 上的 NAS 识别与海报片库](../showcase/features/zh-Hans/key-art-landscape.webp)
 
@@ -40,9 +40,9 @@
 
 实际播放取决于文件内的视频编码、档次、分辨率及头显解码能力。ISO、BDMV 和 VIDEO_TS 可用于读取兼容的未加密蓝光或 DVD 备份正片。
 
-## 四个 VR 观影环境
+## 八个 VR 观影空间
 
-太空观景厅提供五个座位，含两侧窗边座。在私人影院、小镇广场或沙漠营地，也可以把影片放在场景里的银幕上观看。
+太空观景厅保留五个座位，包括两侧窗边座。八个空间都能选近座、标准或远座。喜欢超大银幕可以选巨幕影厅和装饰艺术宫殿，想在户外看电影可以去海港船坞码头，也可以在雪山湖畔客厅落座。
 
 ![太空观景厅、私人影院、小镇广场与沙漠营地的实际座位视角](../showcase/features/zh-Hans/06-vr-cinemas.webp)
 
@@ -54,4 +54,4 @@
 
 还可以提前下载影片到头显，用自己的 SMB 共享同步观看进度、收藏和匹配修正。macOS 和 Windows 桌面版可从源码构建。 [从源码构建桌面版](../build.md)
 
-[下载正式签名 APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[下载正式签名 APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

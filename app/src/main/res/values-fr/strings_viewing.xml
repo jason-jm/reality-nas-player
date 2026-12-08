@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">Masquer les commandes</string>
+    <string name="pc_default_space">Définir comme salle par défaut</string>
+    <string name="pc_seat_distance">Distance du siège</string>
+    <string name="pc_seat_near">Proche</string>
+    <string name="pc_seat_standard">Standard</string>
+    <string name="pc_seat_far">Loin</string>
+    <string name="wall_server_libraries">Parcourir par bibliothèque du serveur</string>
+
+
+
+</resources>

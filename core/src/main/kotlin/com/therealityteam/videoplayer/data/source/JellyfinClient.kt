@@ -176,7 +176,7 @@ class JellyfinClient {
             append("${session.baseUrl}/Users/${encode(session.userId)}/Items?Recursive=${term.isNotBlank()}")
             parentId?.let { append("&ParentId=${encode(it)}") }
             if (term.isNotBlank()) append("&SearchTerm=${encode(term.trim())}")
-            append("&Fields=$FIELDS&EnableImages=true&StartIndex=$start&Limit=$limit")
+            append("&ExcludeItemTypes=Photo,PhotoAlbum&Fields=$FIELDS&EnableImages=true&StartIndex=$start&Limit=$limit")
         }
         return page(session, url)
     }
@@ -243,6 +243,7 @@ class JellyfinClient {
         }
 
     companion object {
+        @Volatile var deviceId: String = "aura-pico"
         private const val PAGE_SIZE = 500
         private const val TICKS_PER_MINUTE = 600_000_000L
 
@@ -255,7 +256,7 @@ class JellyfinClient {
          * is fine because Jellyfin uses it to group sessions, not to authorize.
          */
         fun authHeader(token: String?): String = buildString {
-            append("""MediaBrowser Client="$PRODUCT_NAME", Device="PICO", DeviceId="aura-pico", Version="1.0"""")
+            append("""MediaBrowser Client="$PRODUCT_NAME", Device="PICO", DeviceId="$deviceId", Version="1.0"""")
             if (!token.isNullOrBlank()) append(""", Token="$token"""")
         }
 
@@ -368,7 +369,10 @@ class JellyfinClient {
         fun parseItem(o: JSONObject): Item? {
             val id = o.optString("Id").takeIf { it.isNotBlank() } ?: return null
             val name = o.optString("Name").takeIf { it.isNotBlank() } ?: return null
-            val type = when (o.optString("Type")) {
+            val kind = o.optString("Type")
+            if (kind.equals("Photo", true) || kind.equals("PhotoAlbum", true) ||
+                o.optString("MediaType").equals("Photo", true) || o.optString("CollectionType").equals("photos", true)) return null
+            val type = when (kind) {
                 "Series" -> ItemType.SERIES
                 "Season" -> ItemType.SEASON
                 "Movie" -> ItemType.MOVIE

@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [日本語](ja.md) · [한국어](ko.md) · [Español](es.md) · [Deutsch](de.md) · [Français](fr.md) · [🌐 23](README.md)
 
-[Скачать подписанный APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
+[Скачать подписанный APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [Web](https://jason-jm.github.io/reality-nas-player/) · [▶ 0:31](https://jason-jm.github.io/reality-nas-player/?watch=1)
 
 ![Reality NAS Player · PICO Space Pro](../showcase/features/en/key-art-landscape.webp)
 
@@ -34,9 +34,11 @@
 
 ![Видео, субтитры и звуковые дорожки](../showcase/features/en/05-subtitles-audio.webp)
 
-## Четыре кинозала в VR
+## Восемь пространств для просмотра в VR
 
 В космическом салоне пять мест, в том числе два у окон. Посмотреть фильм можно и на экране в домашнем кинозале, на деревенской площади или в лагере в пустыне.
+
+Зал с гигантским экраном · Дворец ар-деко · Гостиная у горного озера · Портовая верфь
 
 ![Четыре кинозала в VR](../showcase/features/en/06-vr-cinemas.webp)
 
@@ -46,4 +48,4 @@
 
 ![Просмотр VR180 и видео 360°](../showcase/features/en/07-panoramic-video.webp)
 
-[Скачать подписанный APK · v1.3.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.3.0/reality-nas-player-1.3.0-11.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)
+[Скачать подписанный APK · v1.4.0](https://github.com/jason-jm/reality-nas-player/releases/download/v1.4.0/reality-nas-player-1.4.0-12.apk) · [GitHub Releases](https://github.com/jason-jm/reality-nas-player/releases) · [MIT](https://github.com/jason-jm/reality-nas-player/blob/main/LICENSE) · [🌐 23](README.md)

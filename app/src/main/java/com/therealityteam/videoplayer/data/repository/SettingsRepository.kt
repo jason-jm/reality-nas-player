@@ -94,6 +94,7 @@ data class AppSettings(
     val subtitleTypeset: Boolean = true,
     /** What the bar's time shows after the position: "total", "left" (−MM:SS) or "ends" (the clock it ends at). */
     val barTime: String = "total",
+    val autoHideControls: Boolean = true,
     /** 接收投屏: found by phones on the network as a DLNA renderer. Off until turned on — it lets them play on the headset. */
     val castReceiver: Boolean = false,
     /** 自动更新媒体库: the sources are scanned for new files as the app opens, if not in [AUTO_SCAN_EVERY_MS]. */
@@ -114,6 +115,9 @@ data class AppSettings(
     val showAdult: Boolean = false,
     /** The environment 虚拟环境 opens with: the one chosen last (an id of `Environments`). */
     val lastEnvironment: String = "private_theater",
+    /** Empty follows the normal player. Otherwise a viewing mode or a built-in room id. */
+    val defaultViewingSpace: String = "",
+    val seatDistances: Map<String, String> = emptyMap(),
     /** A non-central chair last chosen in each room. Older settings open on the centre chair. */
     val environmentSeats: Map<String, String> = emptyMap(),
     /** 观影灯光: an environment dims while a film plays in it, as a cinema's lights go down. */
@@ -218,6 +222,7 @@ class JsonSettingsRepository(context: Context) : SettingsRepository {
             subtitleColor = SubtitleColor.entries.firstOrNull { it.name == o.optString("subtitleColor") } ?: SubtitleColor.WHITE,
             subtitleKeepStyles = o.optBoolean("subtitleKeepStyles", true),
             subtitleTypeset = o.optBoolean("subtitleTypeset", true),
+            autoHideControls = o.optBoolean("autoHideControls", true),
             barTime = o.optString("barTime", "total").ifBlank { "total" },
             castReceiver = o.optBoolean("castReceiver", false),
             autoScan = o.optBoolean("autoScan", true),
@@ -226,6 +231,10 @@ class JsonSettingsRepository(context: Context) : SettingsRepository {
             librarySort = o.optString("librarySort", "RECENT"),
             showAdult = o.optBoolean("showAdult", false),
             lastEnvironment = o.optString("lastEnvironment", "private_theater").ifBlank { "private_theater" },
+            defaultViewingSpace = o.optString("defaultViewingSpace"),
+            seatDistances = o.optJSONObject("seatDistances")?.let { rows ->
+                rows.keys().asSequence().associateWith { rows.optString(it) }
+            }.orEmpty(),
             environmentSeats = o.optJSONObject("environmentSeats")?.let { seats ->
                 seats.keys().asSequence().associateWith { seats.optString(it) }
             }.orEmpty(),
@@ -266,6 +275,7 @@ class JsonSettingsRepository(context: Context) : SettingsRepository {
             .put("subtitleKeepStyles", _settings.value.subtitleKeepStyles)
             .put("subtitleTypeset", _settings.value.subtitleTypeset)
             .put("barTime", _settings.value.barTime)
+            .put("autoHideControls", _settings.value.autoHideControls)
             .put("castReceiver", _settings.value.castReceiver)
             .put("autoScan", _settings.value.autoScan)
             .put("deleteWatchedCopies", _settings.value.deleteWatchedCopies)
@@ -273,6 +283,8 @@ class JsonSettingsRepository(context: Context) : SettingsRepository {
             .put("librarySort", _settings.value.librarySort)
             .put("showAdult", _settings.value.showAdult)
             .put("lastEnvironment", _settings.value.lastEnvironment)
+            .put("defaultViewingSpace", _settings.value.defaultViewingSpace)
+            .put("seatDistances", JSONObject(_settings.value.seatDistances))
             .put("environmentSeats", JSONObject(_settings.value.environmentSeats))
             .put("dimEnvironment", _settings.value.dimEnvironment)
             .put("viewingLightPercent", _settings.value.viewingLightPercent)

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">Скрыть панель</string>
+    <string name="pc_default_space">Сделать залом по умолчанию</string>
+    <string name="pc_seat_distance">Расстояние до экрана</string>
+    <string name="pc_seat_near">Близко</string>
+    <string name="pc_seat_standard">Обычно</string>
+    <string name="pc_seat_far">Далеко</string>
+    <string name="wall_server_libraries">По библиотекам сервера</string>
+
+
+
+</resources>

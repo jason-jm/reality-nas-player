@@ -192,7 +192,7 @@ class SmbSource : MediaSourceProvider {
                         val isDir = (e.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
                         when {
                             isDir -> SmbEntry(name, isDirectory = true)
-                            name.substringAfterLast('.', "").lowercase() in VIDEO_EXTENSIONS ->
+                            isVideo(name) ->
                                 SmbEntry(name, isDirectory = false)
                             else -> null
                         }

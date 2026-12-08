@@ -126,7 +126,8 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
         sys.exit("Debug launch extras in release dex: " + ", ".join(n.decode() for n in sorted(leftover)))
 
     catalogue = (package / "player/Environments.kt").read_text()
-    rooms = set(re.findall(r'EnvSource\.Asset\("(env/[^"]+\.glb)"\)', catalogue))
+    rooms = set(re.findall(r'EnvSource\.Asset\("(env/[a-z0-9_]+\.glb)"\)', catalogue))
+    rooms.update("env/" + room + ".glb" for room in re.findall(r'authoredSpace\("([^"]+)"', catalogue))
     bundled = {n.removeprefix("assets/") for n in entries if n.startswith("assets/env/") and n.endswith(".glb")}
     if not rooms or rooms != bundled:
         sys.exit(f"Room catalogue and APK differ: {sorted(rooms ^ bundled)}")

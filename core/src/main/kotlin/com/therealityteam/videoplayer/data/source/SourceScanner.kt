@@ -53,7 +53,7 @@ class SourceScanner(
 
     fun canScan(config: MediaSourceConfig): Boolean {
         if (!config.enabled || config.directEmby) return false
-        if (config.type != SourceType.EMBY) return true
+        if (!config.type.hasServerLibraries) return true
         val current = sourceRepo.get(config.id) ?: return false
         return current.enabled && !current.directEmby && current.type == config.type && current.uri == config.uri &&
             current.username == config.username && current.password == config.password
@@ -220,7 +220,7 @@ class SourceScanner(
     /** Reconcile the completed scope while preserving local watch history and favourites. */
     private suspend fun adoptServerItems(config: MediaSourceConfig, fresh: List<MediaItem>, token: String, userId: String? = null, preserveEpisodes: Boolean = false, revision: Long): Int {
         val applied = sourceRepo.finishScan(config, token, userId, revision) {
-            repo.updateServerItems(config.id, fresh, complete = true, keepEpisodes = preserveEpisodes, keepPersonal = config.type == SourceType.EMBY)
+            repo.updateServerItems(config.id, fresh, complete = true, keepEpisodes = preserveEpisodes, keepPersonal = config.type.hasServerLibraries)
         }
         if (!applied) return 0
         repo.flush()

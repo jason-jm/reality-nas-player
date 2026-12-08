@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_hide_controls">ซ่อนแผงควบคุม</string>
+    <string name="pc_default_space">ตั้งเป็นห้องชมภาพยนตร์เริ่มต้น</string>
+    <string name="pc_seat_distance">ระยะที่นั่ง</string>
+    <string name="pc_seat_near">ใกล้</string>
+    <string name="pc_seat_standard">ปกติ</string>
+    <string name="pc_seat_far">ไกล</string>
+    <string name="wall_server_libraries">เลือกตามคลังสื่อบนเซิร์ฟเวอร์</string>
+
+
+
+</resources>
