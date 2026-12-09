@@ -28,6 +28,7 @@ import com.therealityteam.videoplayer.data.model.ProjectionMode
 import com.therealityteam.videoplayer.data.model.StereoMode
 import com.therealityteam.videoplayer.data.playback.AspectFit
 import com.therealityteam.videoplayer.data.playback.AspectMode
+import com.therealityteam.videoplayer.data.playback.FrameCrop
 import com.therealityteam.videoplayer.data.playback.FrameRect
 import com.therealityteam.videoplayer.data.playback.ExoPlaybackManager
 import com.therealityteam.videoplayer.data.playback.SwitchingEngine
@@ -58,6 +59,8 @@ import com.therealityteam.videoplayer.player.ScreenPose
 import com.therealityteam.videoplayer.player.VideoEntityAssembler
 import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.ecs.VideoComponent
+import com.pico.spatial.core.ecs.VideoPlayerComponent
 import com.pico.spatial.core.ecs.resource.BlendingMode
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
@@ -1593,6 +1596,55 @@ class PlaybackViewModel(
         t.setScaleVector(Vector3(x, y, 1f))
     }
 
+    /** Follow the system resize handle without replacing the playing surface or rebuilding a mesh on each move. */
+    suspend fun resizeWindowPanel(width: Float, height: Float) {
+        val entity = panel ?: return
+        if (windowW == width && windowH == height) return
+        windowW = width
+        windowH = height
+
+        val portal = _pano.value != null && manager is SwitchingEngine
+        val flatMesh = panelShape
+        val portalMesh = portalFor
+        val crop = if (portal) FrameCrop.NONE else panelCrop()
+        val (w, h) = if (portal) width to height else AspectFit.panelSize(_aspectMode.value, aspectNow(), width, height, crop)
+        panelW = w
+        panelH = h
+        _frameRect.value = frameRectOf(w, h, crop, width, height)
+        val (meshW, meshH) = if (portal) {
+            portalMesh?.second ?: return
+        } else {
+            flatMesh?.let { it.width to it.height } ?: return
+        }
+        stretch(entity, w / meshW, h / meshH)
+
+        // A new layout cancels this wait. Restore the panel's round corners once the handle stops.
+        delay(180)
+        lastWindow.edit().putFloat("w", width).putFloat("h", height).apply()
+        if (w == meshW && h == meshH) return
+        val mesh = withContext(Dispatchers.Default) {
+            VideoEntityAssembler.panelMesh(w, h, crop = if (manager is PlaybackManager) FrameCrop.NONE else crop)
+        }
+        if (panel !== entity || windowW != width || windowH != height ||
+            panelShape != flatMesh || portalFor != portalMesh || portal != (_pano.value != null && manager is SwitchingEngine)
+        ) return
+        if (portal && portalMesh != null) {
+            val model = entity.components[ModelComponent::class.java] ?: return
+            model.mesh = mesh
+            portalFor = portalMesh.first to (width to height)
+        } else if (flatMesh != null && flatMesh.crop == crop) {
+            if (manager is PlaybackManager) {
+                val video = entity.components[VideoPlayerComponent::class.java] ?: return
+                video.setMesh(mesh)
+            } else {
+                val video = entity.components[VideoComponent::class.java] ?: return
+                video.setMesh(mesh)
+            }
+            panelShape = flatMesh.copy(width = w, height = h)
+        } else return
+        stretch(entity, 1f, 1f)
+    }
+
     /**
      * The panel's surface, made and given to the engine as the first file starts rather than once the
      * window has made the panel: the decoder had nothing to draw into until the window was up and its
@@ -1675,8 +1727,11 @@ class PlaybackViewModel(
                 if (panelSurface == null) panelSurface = texture.acquireSurface()
                 if (!_immersive.value && screenPose() == null) manager.setVideoSurface(panelSurface)
             }
-            manager is PlaybackManager ->
+            manager is PlaybackManager -> {
                 VideoEntityAssembler.assemblePanel(entity, manager.player, panelW, panelH, dimension)
+                panelShape = PanelShape(panelW, panelH, dimension, crop)
+                stretch(entity, 1f, 1f)
+            }
         }
         // A 3D entity and the window's 2D content are sorted by two different systems, and the
         // depths never line up on their own: the picture could sit in front of the bar for
@@ -2206,7 +2261,8 @@ class PlaybackViewModel(
             VideoEntityAssembler.assembleSurfacePano(ball, texture, mesh, stereoToDimension(layout.shownStereo))
             if (world.getParent() == null) entity.addChild(world)
             VideoEntityAssembler.assemblePortal(entity, world, windowW, windowH)
-            portalFor = layout to size
+            stretch(entity, 1f, 1f)
+            portalFor = layout to (windowW to windowH)
             lookInWindow()
             android.util.Log.i("AuraPano", "window: a portal onto the sphere in ${android.os.SystemClock.elapsedRealtime() - began} ms")
         }

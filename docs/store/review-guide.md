@@ -1,4 +1,4 @@
-# Reality NAS Player 1.4.0 (12)
+# Reality NAS Player 1.4.1 (13)
 
 ## 中文审核说明
 
@@ -28,7 +28,13 @@ Reality NAS Player plays films supplied by the viewer. The included `Reality-NAS
 
 Pause the sample and look at an empty point on the timeline. The time appears above the track. Pinch to jump there. Look near the playhead to enlarge it, then pinch, drag and release to seek.
 
-## 1.4.0 新版检查 / What's new in 1.4.0
+## 共享空间银幕 / Shared Space screen
+
+在共享空间播放审核短片，拖动窗口边角放大到系统允许的最大尺寸，再缩小窗口。播放会继续，影片应保持原比例。打开播控，检查画面底部的字幕仍清晰可见。
+
+Play the review clip in Shared Space. Drag a corner to enlarge the window as far as the system allows, then shrink it. Playback should continue and the picture should keep its aspect ratio. Open the controls and check that subtitles at the bottom of the picture remain visible.
+
+## 观影空间与影片截图 / Viewing spaces and film screenshots
 
 在播放器的「更多 → 截图」保存一帧，随后在系统相册中打开。媒体来源仍可浏览影片文件夹，导航中已移除 NAS 照片。播放时选择「显示 → 虚拟环境」，在两个新影厅、雪山湖畔客厅或海港船坞码头切换近座、标准和远座。
 

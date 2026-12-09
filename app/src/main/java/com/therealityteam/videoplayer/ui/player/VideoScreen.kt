@@ -6,10 +6,12 @@ import com.pico.spatial.core.ecs.AccessibilityComponent
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.DynamicShadowComponent
 import com.pico.spatial.core.ecs.ModelComponent
+import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.resource.BlendingMode
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
+import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.ui.foundation.content.setAccessibilityActions
 import com.therealityteam.videoplayer.data.playback.SubtitleFont
 import com.therealityteam.videoplayer.data.playback.SubtitleColor
@@ -162,10 +164,6 @@ import com.therealityteam.videoplayer.ui.theme.secondaryIconButtonColors
 import com.pico.spatial.ui.foundation.tooltip
 import androidx.compose.runtime.key
 
-/** Matches pico.spatial.windowcontainer.defaultsize (1280x720 dp) in AndroidManifest.xml. */
-private val WINDOW_WIDTH_DP = 1280.dp
-private val WINDOW_HEIGHT_DP = 720.dp
-
 /**
  * Depth of the video's SpatialView box. With alignDepth(DepthBack) the video sits ~half this
  * in front of the base panel — enough to clear it (so it renders on hardware) but still behind
@@ -236,11 +234,7 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
     val navigator = LocalSpatialNavigator.current
     val scope = rememberCoroutineScope()
 
-    // Size the video mesh to the window's own dimensions (1280x720 dp) so it fills the window
-    // plane exactly — the glass base panel never peeks out beside the video.
     val converter = LocalPhysicalLengthConverter.current
-    val panelWidthM = converter.dpToLength(WINDOW_WIDTH_DP, LengthUnit.Meters)
-    val panelHeightM = converter.dpToLength(WINDOW_HEIGHT_DP, LengthUnit.Meters)
 
     val cues by vm.manager.activeCues.collectAsState()
     androidx.compose.runtime.SideEffect { com.therealityteam.videoplayer.data.playback.CueClock.shown(cues) }
@@ -407,7 +401,15 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
         // Toolbar, occluding it). So align to the back but give it a small depth so the video
         // sits just IN FRONT of the base panel (visible, not occluded by it on hardware) yet
         // still BEHIND the Toolbar.
-        Box(modifier = Modifier.fillMaxSize().alignDepth(DepthAlignment.DepthBack)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().alignDepth(DepthAlignment.DepthBack)) {
+            val panelWidthM = converter.dpToLength(maxWidth, LengthUnit.Meters)
+            val panelHeightM = converter.dpToLength(maxHeight, LengthUnit.Meters)
+            if (panelWidthM <= 0f || panelHeightM <= 0f) return@BoxWithConstraints
+            LaunchedEffect(accessiblePanel, cinemaControls, panelWidthM, panelHeightM) {
+                cinemaControls?.components?.get(TransformComponent::class.java)
+                    ?.setScaleVector(Vector3(panelWidthM, panelHeightM, 1f))
+                if (accessiblePanel != null) vm.resizeWindowPanel(panelWidthM, panelHeightM)
+            }
             SpatialView(
                 modifier = Modifier.fillMaxSize().depth(VIDEO_DEPTH),
                 initial = { content, _ ->
@@ -434,7 +436,8 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                             setBaseColor(Color4(0f, 0f, 0f, 0f))
                             setDepthWrite(false)
                         }
-                        components.set(ModelComponent(MeshResource.createPlane(panelWidthM, panelHeightM), clear))
+                        components.set(ModelComponent(MeshResource.createPlane(1f, 1f), clear))
+                        components.set(TransformComponent().apply { setScaleVector(Vector3(panelWidthM, panelHeightM, 1f)) })
                         components.set(DynamicShadowComponent(false, false))
                     }
                     content.addEntity(cinema)
@@ -669,7 +672,7 @@ fun VideoScreen(vm: PlaybackViewModel, onBack: () -> Unit) {
                 if (assShown) emptyList() else cues,
                 frameRect = frameRect,
                 scale = subtitleScale,
-                raiseDp = WINDOW_HEIGHT_DP * subtitleRaise,
+                raiseDp = with(density) { windowSize.height.toDp() } * subtitleRaise,
                 style = subtitleStyle,
                 font = subtitleFont,
                 color = subtitleColor,

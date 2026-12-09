@@ -9,6 +9,7 @@ import com.pico.spatial.ui.foundation.dsl.SpatialAppScope
 import com.pico.spatial.ui.foundation.dsl.Stage
 import com.pico.spatial.ui.foundation.dsl.WindowContainer
 import com.pico.spatial.ui.foundation.dsl.WindowContainerSize
+import com.pico.spatial.ui.platform.resize.ContainerResizeType
 import com.therealityteam.videoplayer.ui.AuraApp
 import com.therealityteam.videoplayer.ui.immersive.ImmersiveScene
 import com.therealityteam.videoplayer.ui.player.VideoWindow
@@ -53,6 +54,7 @@ fun mainApp(scope: SpatialAppScope) =
         WindowContainer(
             id = VIDEO_WC_ID,
             form = Form.Planar,
+            resizeType = ContainerResizeType.ContentMinSize,
             defaultSize = WindowContainerSize(1280.dp, 720.dp),
             enableMaterialBackground = false,
         ) { PicoTheme { VideoWindow() } }
