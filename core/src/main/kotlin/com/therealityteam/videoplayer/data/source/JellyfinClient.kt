@@ -76,6 +76,8 @@ class JellyfinClient {
         val video3dFormat: String? = null,
         val isFolder: Boolean = type == ItemType.SERIES || type == ItemType.SEASON,
         val isVideo: Boolean = type == ItemType.MOVIE || type == ItemType.EPISODE,
+        /** The signed-in user's own 已看 mark (UserData.Played — the server sends it unasked). */
+        val played: Boolean = false,
     ) {
         val runtimeMinutes: Int? get() = runTimeTicks?.let { (it / TICKS_PER_MINUTE).toInt() }.takeIf { (it ?: 0) > 0 }
     }
@@ -415,6 +417,7 @@ class JellyfinClient {
                 season = if (o.has("ParentIndexNumber")) o.optInt("ParentIndexNumber") else null,
                 episode = if (o.has("IndexNumber")) o.optInt("IndexNumber") else null,
                 people = people,
+                played = o.optJSONObject("UserData")?.optBoolean("Played", false) ?: false,
             )
         }
     }
