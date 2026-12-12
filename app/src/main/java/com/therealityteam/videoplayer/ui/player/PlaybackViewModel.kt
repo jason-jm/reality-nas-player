@@ -2911,7 +2911,25 @@ class PlaybackViewModel(
         if (sidecars.isNotEmpty()) android.util.Log.i("AuraSubs", "beside ${item.fileName} on its server: ${sidecars.joinToString { it.label }}")
         onSidecars(item, sidecars)
         manager.setExternalAudio(emptyList())
-        manager.setup(item.path + "&api_key=" + java.net.URLEncoder.encode(token, "UTF-8"), startMs, sidecars)
+        // The bare route (no MediaSourceId) only plays a library the server reads itself. One of
+        // strm entries (115, a remote NAS — anything the server redirects to rather than opens) 500s
+        // without it. Resolved fresh each play, not stored on the item: a source id is a playback
+        // session's business, not the library's (PlaybackInfo is cheap — one call, only on open).
+        val baseUrl = item.path.substringBeforeLast("/Videos/")
+        val source = if (itemId != null && !user.isNullOrBlank()) withTimeoutOrNull(SERVER_SUBTITLES_MS) {
+            try {
+                com.therealityteam.videoplayer.data.source.JellyfinClient.playbackSource(baseUrl, user, token, itemId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+        val url = if (source != null && itemId != null) {
+            val session = com.therealityteam.videoplayer.data.source.JellyfinClient.Session(baseUrl, user.orEmpty(), token)
+            com.therealityteam.videoplayer.data.source.JellyfinClient.streamUrl(session, itemId, source)
+        } else item.path + "&api_key=" + java.net.URLEncoder.encode(token, "UTF-8")
+        manager.setup(url, startMs, sidecars)
     }
 
     private val _playingCopy = MutableStateFlow(false)

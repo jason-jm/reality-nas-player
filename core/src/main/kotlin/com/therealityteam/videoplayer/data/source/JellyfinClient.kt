@@ -309,6 +309,39 @@ class JellyfinClient {
         /** The item a direct-play [streamUrl] (signed or not) plays, or null for any other address. */
         fun itemIdOf(url: String): String? = Regex("/Videos/([^/?]+)/stream").find(url)?.groupValues?.get(1)
 
+        /**
+         * Which of an item's [MediaSources] to pull, and in what container. A plain library (the
+         * server reads the file itself) plays fine from the bare stream route with no source id at
+         * all — [PlaybackSource] is only required to pick one of SEVERAL sources (a remux beside the
+         * original, say). A library of STRM entries (the real file is elsewhere — 115, a remote NAS,
+         * whatever the strm points at) is the opposite: the bare route 500s because the server has
+         * no file of its own to read until told which [MediaSource.Id] to resolve through. Naming the
+         * container in the URL too (`stream.mkv` vs `stream`) matters for the same reason an strm
+         * resolves through a redirect keyed on both.
+         */
+        data class PlaybackSource(val mediaSourceId: String, val container: String?)
+
+        /** [itemId]'s playback sources, signed with [token]: the first one, as a single-source library has only one. */
+        suspend fun playbackSource(baseUrl: String, userId: String, token: String, itemId: String): PlaybackSource? =
+            withContext(Dispatchers.IO) {
+                val body = Http.get(
+                    "$baseUrl/Items/${encode(itemId)}/PlaybackInfo?UserId=${encode(userId)}",
+                    authHeaders(token),
+                ) ?: return@withContext null
+                runCatching {
+                    val source = JSONObject(body).optJSONArray("MediaSources")?.optJSONObject(0) ?: return@runCatching null
+                    val id = source.optString("Id").takeIf { it.isNotBlank() } ?: return@runCatching null
+                    PlaybackSource(id, source.optString("Container").takeIf { it.isNotBlank() })
+                }.getOrNull()
+            }
+
+        /** [streamUrl], made to resolve a multi-source or strm-backed library too (see [PlaybackSource]). */
+        fun streamUrl(session: Session, itemId: String, source: PlaybackSource): String {
+            val suffix = source.container?.let { ".$it" }.orEmpty()
+            return "${session.baseUrl}/Videos/$itemId/stream$suffix?static=true&MediaSourceId=${encode(source.mediaSourceId)}&api_key=" +
+                URLEncoder.encode(session.token, "UTF-8")
+        }
+
         /** The text format a subtitle [codec] is asked for in, as both servers name them; null for a picture one. */
         private fun textFormat(codec: String?): String? = when (codec?.lowercase()) {
             "srt", "subrip" -> "srt"
