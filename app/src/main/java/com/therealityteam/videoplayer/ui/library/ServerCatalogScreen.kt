@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -31,6 +32,13 @@ import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.menu.Menu
+import com.pico.spatial.ui.design.menu.MenuItem
+import com.pico.spatial.ui.design.menu.rememberMenuPositionProvider
+import com.pico.spatial.ui.design.windows.popup.HorizontalPlacement
+import com.pico.spatial.ui.design.windows.popup.VerticalPlacement
+import com.pico.spatial.ui.platform.LocalAudioEffectPlayer
+import com.pico.spatial.ui.platform.SpatialSoundEffect
 import com.therealityteam.videoplayer.R
 import com.therealityteam.videoplayer.data.model.MediaItem
 import com.therealityteam.videoplayer.data.model.MediaSourceConfig
@@ -38,6 +46,7 @@ import com.therealityteam.videoplayer.data.source.JellyfinCatalog
 import com.therealityteam.videoplayer.data.source.JellyfinClient
 import com.therealityteam.videoplayer.data.source.JellyfinClient.Item
 import com.therealityteam.videoplayer.data.source.JellyfinClient.ItemType
+import com.therealityteam.videoplayer.data.source.JellyfinPlayback
 import com.therealityteam.videoplayer.data.source.ServerArtwork
 import com.therealityteam.videoplayer.data.source.SourceFault
 import com.therealityteam.videoplayer.data.source.faultOf
@@ -72,7 +81,7 @@ private class CatalogStep(val item: Item?, initialTerm: String = "") {
 }
 
 @Composable
-internal fun ServerCatalogScreen(route: ServerCatalogRoute, source: MediaSourceConfig, onBack: () -> Unit, onPlay: (MediaItem) -> Unit) {
+internal fun ServerCatalogScreen(route: ServerCatalogRoute, source: MediaSourceConfig, onBack: () -> Unit, onPlay: (MediaItem, List<MediaItem>) -> Unit) {
     val catalog = remember { GlobalContext.get().get<JellyfinCatalog>() }
     var session by remember { mutableStateOf<JellyfinClient.Session?>(null) }
     var loginFault by remember { mutableStateOf<SourceFault?>(null) }
@@ -134,7 +143,10 @@ internal fun ServerCatalogScreen(route: ServerCatalogRoute, source: MediaSourceC
         } else key(signedIn, if (direct) step.rows else term.trim(), type, show?.id, season?.id) {
             ServerCatalogPage(catalog, source, signedIn, if (direct) step.term.trim() else term.trim(), type,
                 if (direct) ancestorShow else show, season, if (direct) step.rows else remember { CatalogRows() },
-                direct = direct, posters = route.library != null, parent = step.item, onFolder = { steps.add(CatalogStep(it)) },
+                // 媒体库样式: a poster grid at every level, including the server's own 库/views at
+                // the very top — Emby/Jellyfin returns a Primary image for those too (often an
+                // auto-generated collage), same convention other open-source clients follow.
+                direct = direct, parent = step.item, onFolder = { steps.add(CatalogStep(it)) },
                 onShow = { show = it }, onSeason = { season = it }, onPlay = onPlay)
         }
     }
@@ -142,9 +154,9 @@ internal fun ServerCatalogScreen(route: ServerCatalogRoute, source: MediaSourceC
 
 @Composable
 private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfig, session: JellyfinClient.Session,
-    term: String, type: ItemType, show: Item?, season: Item?, page: CatalogRows, direct: Boolean, posters: Boolean, parent: Item?,
+    term: String, type: ItemType, show: Item?, season: Item?, page: CatalogRows, direct: Boolean, parent: Item?,
     onFolder: (Item) -> Unit, onShow: (Item) -> Unit,
-    onSeason: (Item) -> Unit, onPlay: (MediaItem) -> Unit) {
+    onSeason: (Item) -> Unit, onPlay: (MediaItem, List<MediaItem>) -> Unit) {
     val rows = page.items
     val offset = page.offset
     var attempt by remember { mutableIntStateOf(0) }
@@ -169,9 +181,9 @@ private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfi
         catch (e: Exception) { fault = faultOf(e) }
         finally { loading = false }
     }
-    LazyVerticalGrid(columns = if (posters) GridCells.Adaptive(140.dp) else GridCells.Fixed(1),
+    LazyVerticalGrid(columns = GridCells.Adaptive(140.dp),
         modifier = Modifier.fillMaxSize(), state = page.scroll,
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(if (posters) 12.dp else 4.dp)) {
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (playFault != null) item(span = { GridItemSpan(maxLineSpan) }) { DetailNote(sourceFaultText(playFault!!, null)) }
         items(rows, key = { it.id }) { item ->
             val subtitle = when (item.type) {
@@ -179,7 +191,7 @@ private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfi
                     item.season?.let { "S$it" }, item.episode?.let { "E$it" }).joinToString(" · ")
                 else -> item.year?.toString()
             }
-            val poster = if (direct && parent == null && term.isBlank()) null else ServerArtwork.reference(source.id, item.id, "primary", item.primaryImageTag)
+            val poster = ServerArtwork.reference(source.id, item.id, "primary", item.primaryImageTag)
             val enabled = !opening && (item.isFolder || item.isVideo)
             val openItem: () -> Unit = {
                 when {
@@ -191,7 +203,13 @@ private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfi
                         playFault = null
                         scope.launch {
                             try {
-                                onPlay(catalog.openVideo(source, session, item, show))
+                                // 下一集 like the server's own clients: an episode queues the rest of
+                                // the list it was opened from (its season, or the show's episodes
+                                // flattened); a movie queues just itself.
+                                val siblings = if (item.type == ItemType.EPISODE) rows.filter { it.isVideo } else listOf(item)
+                                val queue = siblings.map { catalog.openVideo(source, session, it, show) }
+                                val played = queue[siblings.indexOfFirst { it.id == item.id }.coerceAtLeast(0)]
+                                onPlay(played, queue)
                             } catch (e: CancellationException) { throw e }
                             catch (e: Exception) { playFault = faultOf(e) }
                             finally { opening = false }
@@ -200,16 +218,45 @@ private fun ServerCatalogPage(catalog: JellyfinCatalog, source: MediaSourceConfi
                     else -> Unit
                 }
             }
-            if (posters) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).spatialHoverEffect()
-                    .clickable(enabled = enabled, role = Role.Button, onClick = openItem).padding(4.dp)) {
+            var menuOpen by remember { mutableStateOf(false) }
+            val sound = LocalAudioEffectPlayer.current
+            val longPress: (() -> Unit)? = if (item.isVideo) {
+                { sound.playSystem(SpatialSoundEffect.OpLongPress); menuOpen = true }
+            } else null
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).spatialHoverEffect()
+                .combinedClickable(enabled = enabled, role = Role.Button, onClick = openItem, onLongClick = longPress).padding(4.dp)) {
+                Box {
                     CatalogThumbnail(poster, large = true, folder = item.isFolder)
-                    Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = PicoTheme.typography.bodyMedium)
-                    if (!subtitle.isNullOrBlank()) Text(subtitle, maxLines = 1, style = PicoTheme.typography.bodySmall)
+                    if (item.played) Icon(painterResource(R.drawable.ic_det_watched_fill), contentDescription = null,
+                        tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp))
                 }
-            } else DetailActionRow(title = item.name, description = subtitle?.takeIf { it.isNotBlank() },
-                icon = if (item.isFolder && poster == null) R.drawable.ic_line_folder else null,
-                leading = poster?.let { { CatalogThumbnail(it) } }, enabled = enabled, onClick = openItem)
+                Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = PicoTheme.typography.bodyMedium)
+                if (!subtitle.isNullOrBlank()) Text(subtitle, maxLines = 1, style = PicoTheme.typography.bodySmall)
+            }
+            if (menuOpen) {
+                val markingWatched = !item.played
+                Menu(
+                    onDismissRequest = { menuOpen = false },
+                    positionProvider = rememberMenuPositionProvider(
+                        horizontalPlacement = HorizontalPlacement.center(),
+                        verticalPlacement = VerticalPlacement.center(),
+                    ),
+                ) {
+                    MenuItem(
+                        title = { Text(stringResource(if (markingWatched) R.string.det_mark_watched else R.string.det_mark_unwatched)) },
+                        leadingIcon = {
+                            Icon(painterResource(if (markingWatched) R.drawable.ic_det_watched else R.drawable.ic_det_watched_fill),
+                                contentDescription = null, tint = PicoTheme.colorScheme.labelPrimary, modifier = Modifier.size(20.dp))
+                        },
+                        onClick = {
+                            menuOpen = false
+                            val idx = rows.indexOfFirst { it.id == item.id }
+                            if (idx >= 0) rows[idx] = item.copy(played = markingWatched)
+                            scope.launch { runCatching { JellyfinPlayback(source.id, session, item.id).setPlayed(markingWatched) } }
+                        },
+                    )
+                }
+            }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             when {

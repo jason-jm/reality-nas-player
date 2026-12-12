@@ -744,7 +744,7 @@ private fun AuraAppContent() {
         val source = onlineSources.firstOrNull { it.id == route.sourceId }
         if (source != null) {
             androidx.compose.runtime.key(route, source.uri, source.username, source.password, source.directEmby) {
-                ServerCatalogScreen(route, source, onBack = { serverRoute = null }, onPlay = { play(it, listOf(it)) })
+                ServerCatalogScreen(route, source, onBack = { serverRoute = null }, onPlay = { item, queue -> play(item, queue) })
             }
             return
         }

@@ -682,7 +682,15 @@ class LibraryViewModel(
     /** Favorite/unfavorite a whole title (all of a collection's files) as one unit. */
     fun setGroupFavorite(ids: List<String>, favorite: Boolean) = repo.setFavorite(ids, favorite)
 
-    /** 标为已看 / 标为未看 — one row, or every file of a card. */
-    fun setWatched(ids: List<String>, watched: Boolean) = repo.setWatched(ids, watched)
+    /** 标为已看 / 标为未看 — one row, or every file of a card. A file from a server also tells it —
+     * best effort; the local mark above is what this app itself goes by either way. */
+    fun setWatched(ids: List<String>, watched: Boolean) {
+        repo.setWatched(ids, watched)
+        ids.forEach { id ->
+            val item = repo.get(id) ?: return@forEach
+            val play = com.therealityteam.videoplayer.data.source.JellyfinPlayback.forItem(sourceRepo.get(item.sourceId), item.path) ?: return@forEach
+            scope.launch { runCatching { play.setPlayed(watched) } }
+        }
+    }
 
 }

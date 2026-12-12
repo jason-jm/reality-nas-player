@@ -1,7 +1,6 @@
 package com.therealityteam.videoplayer.data.source
 
 import com.therealityteam.videoplayer.data.model.MediaSourceConfig
-import com.therealityteam.videoplayer.data.model.SourceType
 import com.therealityteam.videoplayer.data.playback.Resume
 import java.net.HttpURLConnection
 import java.net.URL
@@ -41,8 +40,16 @@ data class JellyfinPlayback(
         if (status !in 200..299) throw java.io.IOException("Jellyfin playback HTTP $status")
     }
 
+    /** 标为已看/标为未看 by hand, not from watching it: PlayedItems, not a position report. */
+    suspend fun setPlayed(played: Boolean) = withContext(Dispatchers.IO) {
+        val user = JellyfinClient.encode(session.userId)
+        val item = JellyfinClient.encode(itemId)
+        val (status, _) = request("/Users/$user/PlayedItems/$item", method = if (played) "POST" else "DELETE")
+        if (status !in 200..299) throw java.io.IOException("Jellyfin played-status HTTP $status")
+    }
+
     /** Bounded best effort. A reverse proxy must not forward an account token to a different host. */
-    private fun request(path: String, body: JSONObject? = null): Pair<Int, String> {
+    private fun request(path: String, body: JSONObject? = null, method: String? = null): Pair<Int, String> {
         val connection = URL(session.baseUrl + path).openConnection() as HttpURLConnection
         return try {
             connection.instanceFollowRedirects = false
@@ -50,26 +57,27 @@ data class JellyfinPlayback(
             connection.readTimeout = 2000
             JellyfinClient.authHeaders(session.token).forEach(connection::setRequestProperty)
             connection.setRequestProperty("Accept", "application/json")
+            val verb = method ?: if (body != null) "POST" else "GET"
+            connection.requestMethod = verb
             if (body != null) {
-                connection.requestMethod = "POST"
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             }
             val status = connection.responseCode
-            status to if (body == null && status in 200..299) connection.inputStream.bufferedReader().use { it.readText() } else ""
+            status to if (verb == "GET" && status in 200..299) connection.inputStream.bufferedReader().use { it.readText() } else ""
         } finally {
             connection.disconnect()
         }
     }
 
-    fun belongsTo(source: MediaSourceConfig?): Boolean = source?.enabled == true && source.type == SourceType.JELLYFIN &&
+    fun belongsTo(source: MediaSourceConfig?): Boolean = source?.enabled == true && source.type.hasServerLibraries &&
         source.id == sourceId && source.serverUserId == session.userId && source.token == session.token &&
         JellyfinClient.normalizeBaseUrl(source.uri) == session.baseUrl
 
     companion object {
         fun forItem(source: MediaSourceConfig?, path: String): JellyfinPlayback? {
-            if (source == null || !source.enabled || source.type != SourceType.JELLYFIN) return null
+            if (source == null || !source.enabled || !source.type.hasServerLibraries) return null
             val base = JellyfinClient.normalizeBaseUrl(source.uri)
             if (!path.startsWith("$base/Videos/")) return null
             val item = JellyfinClient.itemIdOf(path) ?: return null
