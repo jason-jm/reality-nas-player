@@ -216,8 +216,12 @@ private fun AuraAppContent() {
     var settingsPage by remember { mutableStateOf<String?>(null) }
     var showSources by remember { mutableStateOf(false) }
     // 文件夹 (FolderBrowser): the wall's place taken by the shares' own folders, and where in them.
-    var foldersOpen by rememberSaveable { mutableStateOf(false) }
-    var folderPath by remember { mutableStateOf<com.therealityteam.videoplayer.ui.library.FolderTree.Path?>(null) }
+    var foldersOpen by rememberSaveable { mutableStateOf(nav.foldersOpen) }
+    var folderPath by remember { mutableStateOf(nav.folderPath) }
+    LaunchedEffect(foldersOpen, folderPath) {
+        nav.foldersOpen = foldersOpen
+        nav.folderPath = folderPath
+    }
     var folderPlay by remember { mutableStateOf<Int?>(null) }
     // 已下载 (DownloadsPage): the copies on the headset, in the wall's place as 文件夹 is.
     var downloadsOpen by rememberSaveable { mutableStateOf(false) }
@@ -1202,18 +1206,24 @@ private fun AuraAppContent() {
         } else if (foldersOpen) {
             val sourceList by vm.sources.collectAsState()
             val directIds = remember(sourceList) { sourceList.filter { it.directEmby }.mapTo(HashSet()) { it.id } }
+            val path = folderPath
+            val search = query
+            val scroll = nav.folderScrollFor(path, search)
             FolderBrowser(
                 items = remember(items, directIds) { if (directIds.isEmpty()) items else items.filterNot { it.sourceId in directIds } },
                 sources = remember(sourceList) { sourceList.filterNot { it.directEmby } },
                 groups = groups,
                 showAdult = showAdult,
-                path = folderPath,
+                path = path,
                 onPath = { folderPath = it },
+                initialScrollIndex = scroll?.index ?: 0,
+                initialScrollOffset = scroll?.offset ?: 0,
+                onScroll = { index, offset -> nav.saveFolderScroll(path, search, index, offset) },
                 onPlay = { item, queue -> play(item, queue) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 playIndex = folderPlay,
                 onPlayIndexHandled = { folderPlay = null },
-                query = query,
+                query = search,
             )
         } else
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {

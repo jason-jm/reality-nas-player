@@ -26,19 +26,15 @@ data class SubtitleCue(
     /** Display adjustments apply after mapping the authored image to the flat film. */
     fun pictureBounds(
         frame: FrameRect, faceWidth: Float, faceHeight: Float, scale: Float,
-        raisePx: Float, preview: Boolean, coveredBottom: Float = 0f,
+        raisePx: Float,
     ): FrameRect? {
         val image = bitmap ?: return null
         val rect = bitmapPlacement?.bounds(frame, faceWidth, faceHeight, image.width.toFloat() / image.height, scale)
             ?: return null
         val left = if (scale != 1f) rect.left.coerceIn(0f, (faceWidth - rect.width).coerceAtLeast(0f)) else rect.left
-        var top = when {
-            placement != CuePlacement.BOTTOM -> rect.top
-            preview -> faceHeight * 0.05f
-            else -> rect.top - raisePx
-        }
-        if (coveredBottom > 0f || scale != 1f || top != rect.top) {
-            top = top.coerceIn(0f, (faceHeight - coveredBottom - rect.height).coerceAtLeast(0f))
+        var top = if (placement == CuePlacement.BOTTOM) rect.top - raisePx else rect.top
+        if (scale != 1f || top != rect.top) {
+            top = top.coerceIn(0f, (faceHeight - rect.height).coerceAtLeast(0f))
         }
         return rect.copy(left = left, top = top)
     }

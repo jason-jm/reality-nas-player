@@ -45,10 +45,9 @@ import com.therealityteam.videoplayer.R
 import com.therealityteam.videoplayer.data.playback.PlaybackState
 import com.therealityteam.videoplayer.platform.DeepLink
 import com.therealityteam.videoplayer.ui.player.LocalPlaybackHint
-import com.therealityteam.videoplayer.ui.player.PLAYBACK_CONTROLS_WIDTH
 import com.therealityteam.videoplayer.ui.player.PlaybackControls
 import com.therealityteam.videoplayer.ui.player.PlaybackViewModel
-import com.therealityteam.videoplayer.ui.player.BarPlate
+import com.therealityteam.videoplayer.ui.player.RemoteBarPlate
 import com.therealityteam.videoplayer.ui.player.playbackSurfaceColor
 import com.therealityteam.videoplayer.ui.player.dismissOpenBarMenu
 import com.therealityteam.videoplayer.ui.player.playbackHint
@@ -90,7 +89,7 @@ fun PanoRemote(vm: PlaybackViewModel, onLeave: () -> Unit) {
         }
     }
     if (expanded) {
-        BarPlate(Modifier.width(PLAYBACK_CONTROLS_WIDTH)) {
+        RemoteBarPlate {
             PlaybackControls(
                 vm = vm, isPlaying = playing, position = position, duration = duration,
                 immersive = true, cinemaDim = false, environment = null,

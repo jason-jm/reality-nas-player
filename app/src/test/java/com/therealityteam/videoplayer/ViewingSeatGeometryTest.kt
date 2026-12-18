@@ -16,19 +16,19 @@ class ViewingSeatGeometryTest {
         return Math.toDegrees(atan2(sc.x - eye.x + w / 2.0, d) - atan2(sc.x - eye.x - w / 2.0, d))
     }
 
-    @Test fun nearGiantScreenKeepsCaptionsInSightAndAboveOpenControls() {
+    @Test fun nearGiantScreenKeepsCaptionsInsideTheForwardFieldOfView() {
         val screen = Environments.byId("grand_format")!!.screenPose(ViewingSeat.CENTER, SeatDistance.NEAR)!!
-        val hidden = screen.captionLanes(false)
-        val visible = screen.captionLanes(true)
+        val visible = screen.captionLanes()
         assertTrue(visible.start > 0f)
-        assertTrue(visible.endInclusive < hidden.endInclusive)
-        assertTrue(hidden.endInclusive < 1f)
+        assertTrue(visible.endInclusive < 1f)
+        val eyeLine = 0.5f + (screen.y - ScreenPose.STANDING_EYE) / screen.height
+        assertEquals(eyeLine, (visible.start + visible.endInclusive) / 2f, 0.0001f)
         assertTrue(visible.endInclusive > visible.start)
         val columns = screen.captionColumns()
         assertTrue(columns.start > 0f && columns.endInclusive < 1f)
         assertTrue(.5f in columns)
         val distantScreen = ScreenPose(0f, ScreenPose.STANDING_EYE, -8f, 0f, 2f, 1f)
-        assertEquals(0f..1f, distantScreen.captionLanes(true))
+        assertEquals(0f..1f, distantScreen.captionLanes())
         assertEquals(0f..1f, distantScreen.captionColumns())
     }
 

@@ -130,6 +130,141 @@ class ViewingFeaturesInstrumentedTest {
         }
     }
 
+    @Test fun hoverFollowsTheLatestSurfaceAndATapWakesAnIdleBar() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val vm = GlobalContext.get().getScope(com.therealityteam.videoplayer.di.AURA_SESSION_SCOPE_ID)
+                .get<com.therealityteam.videoplayer.ui.player.PlaybackViewModel>()
+            val bar = Any()
+            val panel = Any()
+            vm.showControls()
+            vm.setControlsHovered(true, bar)
+            vm.setControlsHovered(true, panel)
+            vm.setControlsHovered(false, bar)
+            assertTrue(vm.controlsHovered.value)
+            vm.setControlsHovered(true, bar)
+            vm.setControlsHovered(false, panel)
+            assertTrue(vm.controlsHovered.value)
+            vm.setControlsHovered(false, bar)
+            assertFalse(vm.controlsHovered.value)
+
+            vm.setBarShown(false)
+            assertTrue(vm.controlsAwaitingTap)
+            vm.onPlaybackSurfaceTap()
+            assertFalse(vm.controlsAwaitingTap)
+            vm.onPlaybackSurfaceTap()
+            assertTrue(vm.controlsHidden.value)
+            vm.setControlsHovered(true, panel)
+            assertFalse(vm.controlsHovered.value)
+            vm.showControls()
+        }
+    }
+
+    @Test fun pictureTapTogglesOncePerPressEvenWhenTwoSurfacesReceiveIt() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val vm = GlobalContext.get().getScope(com.therealityteam.videoplayer.di.AURA_SESSION_SCOPE_ID)
+                .get<com.therealityteam.videoplayer.ui.player.PlaybackViewModel>()
+            vm.showControls()
+            vm.setBarShown(false)
+            val session = vm.controlsSession.value
+            val down = android.os.SystemClock.uptimeMillis()
+            repeat(2) {
+                vm.onPlaybackSurfaceTap(down)
+                assertFalse(vm.controlsAwaitingTap)
+                assertEquals(session + 1, vm.controlsSession.value)
+            }
+            repeat(2) {
+                vm.onPlaybackSurfaceTap(down + 1)
+                assertTrue(vm.controlsHidden.value)
+                assertEquals(session + 1, vm.controlsSession.value)
+            }
+            vm.onPlaybackSurfaceTap(down + 2)
+            assertFalse(vm.controlsAwaitingTap)
+            assertEquals(session + 2, vm.controlsSession.value)
+        }
+    }
+
+    @Test fun quickControlPressAfterTimeoutKeepsTheMenuSession() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val vm = GlobalContext.get().getScope(com.therealityteam.videoplayer.di.AURA_SESSION_SCOPE_ID)
+                .get<com.therealityteam.videoplayer.ui.player.PlaybackViewModel>()
+            vm.showControls()
+            val session = vm.controlsSession.value
+            val press = vm.controlsPress.value
+            vm.setBarShown(false)
+            vm.setControlsHovered(true)
+            vm.touchControls()
+            assertEquals(press, vm.controlsPress.value)
+            // A whole tap fits in one frame. A nested hold (e.g. a slider) shares the press.
+            vm.holdControls(true)
+            vm.holdControls(true)
+            vm.holdControls(false)
+            vm.holdControls(false)
+            assertEquals(0, vm.controlsHold.value)
+            assertEquals(press + 1, vm.controlsPress.value)
+            assertEquals(session, vm.controlsSession.value)
+            vm.dismissControls()
+            vm.holdControls(true)
+            vm.holdControls(false)
+            assertTrue(vm.controlsHidden.value)
+            assertEquals(press + 1, vm.controlsPress.value)
+            vm.showControls()
+        }
+    }
+
+    @Test fun pictureTapDismissesPrivatelyHeldControlsAfterTheAppTimerExpires() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val vm = GlobalContext.get().getScope(com.therealityteam.videoplayer.di.AURA_SESSION_SCOPE_ID)
+                .get<com.therealityteam.videoplayer.ui.player.PlaybackViewModel>()
+            vm.showControls()
+            val session = vm.controlsSession.value
+            val down = 1_000L // Keep synthetic press IDs distinct across tests sharing the playback session.
+            vm.setBarShown(false)
+            assertTrue(vm.controlsAwaitingTap)
+            // The visible controls' picture target is still present during the exit delay.
+            vm.onPlaybackSurfaceTap(down, dismissOnly = true)
+            vm.onPlaybackSurfaceTap(down)
+            assertTrue(vm.controlsHidden.value)
+            assertEquals(session, vm.controlsSession.value)
+
+            vm.onPlaybackSurfaceTap(down + 1)
+            assertFalse(vm.controlsAwaitingTap)
+            assertEquals(session + 1, vm.controlsSession.value)
+            // After actual expiry only the normal picture target is left.
+            vm.setBarShown(false)
+            vm.onPlaybackSurfaceTap(down + 2)
+            assertFalse(vm.controlsAwaitingTap)
+            assertEquals(session + 2, vm.controlsSession.value)
+        }
+    }
+
+    @Test fun expiredControlsIgnoreLateHoverUntilANewPictureTap() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val vm = GlobalContext.get().getScope(com.therealityteam.videoplayer.di.AURA_SESSION_SCOPE_ID)
+                .get<com.therealityteam.videoplayer.ui.player.PlaybackViewModel>()
+            vm.showControls()
+            repeat(2) {
+                val session = vm.controlsSession.value
+                val bar = Any()
+                val menu = Any()
+                vm.setBarShown(false)
+                vm.setControlsHovered(true, menu)
+                vm.setControlsHovered(true, bar)
+                vm.setControlsHovered(false, menu)
+                vm.touchControls()
+                assertFalse(vm.controlsHovered.value)
+                assertTrue(vm.controlsAwaitingTap)
+                assertEquals(session, vm.controlsSession.value)
+                vm.onPlaybackSurfaceTap()
+                assertFalse(vm.controlsAwaitingTap)
+                assertEquals(session + 1, vm.controlsSession.value)
+                vm.setControlsHovered(true, bar)
+                vm.setControlsHovered(false, menu)
+                assertTrue(vm.controlsHovered.value)
+                vm.setControlsHovered(false, bar)
+            }
+        }
+    }
+
     @Test fun coldSettingsReadPreservesDefaultRoomAndPerRoomDistance() {
         assumeTrue(context.packageName.endsWith(".sixqa"))
         val storage = JsonSettingsRepository(context)

@@ -1,4 +1,4 @@
-# Reality NAS Player 1.4.1 (13)
+# Reality NAS Player 1.4.2 (14)
 
 ## 中文审核说明
 
@@ -30,12 +30,18 @@ Pause the sample and look at an empty point on the timeline. The time appears ab
 
 ## 共享空间银幕 / Shared Space screen
 
-在共享空间播放审核短片，拖动窗口边角放大到系统允许的最大尺寸，再缩小窗口。播放会继续，影片应保持原比例。打开播控，检查画面底部的字幕仍清晰可见。
+在共享空间播放审核短片，拖动窗口边角放大到系统允许的最大尺寸，再缩小窗口。播放会继续，影片应保持原比例。观察字幕位置，展开或收起播控时字幕应保持原位。
 
-Play the review clip in Shared Space. Drag a corner to enlarge the window as far as the system allows, then shrink it. Playback should continue and the picture should keep its aspect ratio. Open the controls and check that subtitles at the bottom of the picture remain visible.
+Play the review clip in Shared Space. Drag a corner to enlarge the window as far as the system allows, then shrink it. Playback should continue and the picture should keep its aspect ratio. Check that captions stay in place when you toggle the controls.
 
 ## 观影空间与影片截图 / Viewing spaces and film screenshots
 
 在播放器的「更多 → 截图」保存一帧，随后在系统相册中打开。媒体来源仍可浏览影片文件夹，导航中已移除 NAS 照片。播放时选择「显示 → 虚拟环境」，在两个新影厅、雪山湖畔客厅或海港船坞码头切换近座、标准和远座。
 
 During playback, open **More → Screenshot** and check the saved frame in the system gallery. The app still browses video folders. NAS photo browsing has been removed. Open **Display → Places** and try near, standard and far seats in the four new viewing spaces.
+
+## 1.4.2 交互复核 / Controls and folder navigation
+
+普通窗口和虚拟影院各试一次。播放时点按画面，打开字幕样式菜单，看向选项至少 5 秒再点按一次，确认首次点按生效。点按菜单外的影片画面，确认两层同时关闭。再打开菜单，开启自动收起后移开视线 3 秒，两层应同时隐藏。看回原位置，控件应保持隐藏。用「文件夹」打开测试影片再关闭，检查仍在原目录和原列表位置。
+
+Try this in both a window and a virtual cinema. While playing, tap the picture and open the subtitle style menu. Look at an option for at least five seconds and select it with one tap. Tap the picture outside the menu to dismiss both layers. Reopen the menu with auto-hide enabled and look away for three seconds. Both layers should close and stay closed when you look back. Play a clip from Folders, close it and check that the folder and scroll position are preserved.

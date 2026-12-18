@@ -54,23 +54,21 @@ data class ScreenPose(
         Math.toDegrees(atan2(eye - (y - height / 2), hypot(x, z)).toDouble()).toFloat()
 
     /**
-     * Whether the screen reaches down into the band where the window's bar hangs — the system places
-     * a window so that the top of its Toolbar lies 14.3° below the eye line (measured from the
-     * emulator's seat), and a foot within 2° of that is behind the bar or touching it. A TV across a
-     * room (18°) would; our places' screens, high and far (a few degrees), stand above it.
+     * Geometry check for the default system toolbar band, measured from a standing eye.
+     * The player positions its own bar independently at the film edge.
      */
     fun reachesBar(): Boolean = footBelowEye() > BAR_REACH_DEG
 
     /** Visible subtitle lanes, from the top to the bottom of the screen in normalized coordinates.
      * On a near giant screen the physical edge can be outside the viewer's forward field of view. */
-    fun captionLanes(controlsShown: Boolean): ClosedFloatingPointRange<Float> {
+    fun captionLanes(): ClosedFloatingPointRange<Float> {
         val distance = hypot(x, z)
         fun screenFraction(angle: Double): Float {
             val elevation = STANDING_EYE + distance * kotlin.math.tan(Math.toRadians(angle))
             return ((y + height / 2 - elevation) / height).toFloat().coerceIn(0f, 1f)
         }
         val top = screenFraction(18.0)
-        val bottom = screenFraction(if (controlsShown) -10.0 else -18.0)
+        val bottom = screenFraction(-18.0)
         return if (bottom > top) top..bottom else 0f..1f
     }
 

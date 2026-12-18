@@ -13,6 +13,22 @@ class LibraryNavState {
     var filter: WallFilter = WallFilter()
     var selectedKey: String? = null
 
+    // The library window is destroyed during playback. Keep the folder tab and the full
+    // source-relative path in this session, just like the selected card on the wall.
+    var foldersOpen: Boolean = false
+    var folderPath: FolderTree.Path? = null
+
+    // A search has a different ordering from the directory behind it.
+    data class FolderScroll(val path: FolderTree.Path?, val query: String, val index: Int, val offset: Int)
+    private var folderScroll: FolderScroll? = null
+
+    fun folderScrollFor(path: FolderTree.Path?, query: String): FolderScroll? =
+        folderScroll?.takeIf { it.path == path && it.query == query }
+
+    fun saveFolderScroll(path: FolderTree.Path?, query: String, index: Int, offset: Int) {
+        folderScroll = FolderScroll(path, query, index, offset)
+    }
+
     // Poster-wall scroll.
     var gridIndex: Int = 0
     var gridOffset: Int = 0

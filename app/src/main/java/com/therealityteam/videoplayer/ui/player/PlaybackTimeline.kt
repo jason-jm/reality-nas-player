@@ -281,7 +281,7 @@ internal fun PlaybackTimeline(
             val pivot = if (right > left) ((thumbX - left) / (right - left)).coerceIn(0f, 1f) else 0.5f
             Canvas(Modifier.absoluteOffset { IntOffset(left, 0) }
                 .size(with(density) { (right - left).toDp() }, RAIL_HEIGHT)
-                .spatialHoverEffect { hover ->
+                .holdPictureDismissal().spatialHoverEffect { hover ->
                     val grow = enabled && (hover.isActive || scrubbing || (focused && inputMode == InputMode.Keyboard))
                     scale(if (grow) 1.5f else 1f, TransformOrigin(pivot, 0.5f))
                 }) {
@@ -336,7 +336,7 @@ private fun TrackHoverPreviews(track: TimelineTrack, thumbX: Float, durationMs: 
             val responder = remember(group) { group.behavior(SpatialHoverEffectGroup.Behavior.Responder) }
             Canvas(Modifier.absoluteOffset { IntOffset(left, 0) }.absoluteOffset(y = railTop)
                 .size(with(density) { (right - left).toDp() }, RAIL_HEIGHT)
-                .spatialHoverEffectGroup(group).then(reveal)) {
+                .holdPictureDismissal().spatialHoverEffectGroup(group).then(reveal)) {
                 drawPreviewTick((x - left).coerceIn(0f, size.width))
             }
             SeekTimeBadge(stops[i], digits, x, track.width, timeLane, Modifier.spatialHoverEffectGroup(responder).then(reveal))

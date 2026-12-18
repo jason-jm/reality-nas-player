@@ -227,13 +227,11 @@ class PlaybackViewModel(
     private var screenBacking: Entity? = null
     private val screenReflection = CinemaReflection()
 
-    // ExoPlayer path: each shape owns a SurfaceRenderTexture (strong refs, per SDK docs);
-    // the player's output surface is pointed at whichever entity is currently visible.
+    // The window, its portal and the immersive sphere sample the same global texture.
+    // Changing the projection must not detach the decoder or invalidate the last frame.
     private var panelTexture: SurfaceRenderTexture? = null
-    private var sphereTexture: SurfaceRenderTexture? = null
     private var screenTexture: SurfaceRenderTexture? = null
     private var panelSurface: Surface? = null
-    private var sphereSurface: Surface? = null
     private var screenSurface: Surface? = null
 
     // The shape each panel's mesh was last made for. MeshResource.createVideoPanel waits on the
@@ -764,8 +762,14 @@ class PlaybackViewModel(
     fun setRoomLights(on: Boolean) {
         _roomLights.value = on
     }
+    // Replace the previous private hover animation only on an explicit re-open.
+    private val _controlsSession = MutableStateFlow(0L)
+    internal val controlsSession = _controlsSession.asStateFlow()
     private val _barShown = MutableStateFlow(true)
-    /** Whether the bar is up, from the window that shows it. */
+    // App-side visibility for the room lights and the next picture tap. PICO can keep
+    // drawing the controls over the film for a private hover after this expires.
+    internal val controlsAwaitingTap: Boolean get() = _controlsHidden.value || !_barShown.value
+
     fun setBarShown(shown: Boolean) {
         if (_barShown.value != shown) _barShown.value = shown
     }
@@ -1322,16 +1326,26 @@ class PlaybackViewModel(
         touchControls()
     }
 
-    fun dismissIdleControls(lastTouch: Long) {
-        if (settingsRepo.get().autoHideControls && manager.state.value == PlaybackState.PLAYING &&
-            _controlsTouchedAt.value == lastTouch && _controlsHold.value == 0 && !_controlsHovered.value && !barMenuOpen()
-        ) dismissControls()
+    // The window and the stage can observe the same physical press. Only coalesce
+    // that press, never two distinct taps in quick succession.
+    private var lastPictureDown: Long? = null
+    internal fun onPlaybackSurfaceTap(downAt: Long? = null, dismissOnly: Boolean = false) {
+        if (downAt != null) {
+            if (lastPictureDown == downAt) return
+            lastPictureDown = downAt
+        }
+        if (dismissOnly || !controlsAwaitingTap) dismissControls() else showControls()
     }
 
     /** Bring the bar up now, whatever was pressed a moment ago — a click, not a hover storm. */
     fun showControls() {
         userActed()
+        if (controlsAwaitingTap) {
+            closeBarMenus()
+            _controlsSession.value++
+        }
         _controlsHidden.value = false
+        _barShown.value = true
         _controlsTouchedAt.value = android.os.SystemClock.elapsedRealtime()
     }
 
@@ -1340,37 +1354,30 @@ class PlaybackViewModel(
     // the auto-hide can be restarted from; they are states the timer has to respect.
     private val _controlsHovered = MutableStateFlow(false)
     val controlsHovered: StateFlow<Boolean> = _controlsHovered
-    fun setControlsHovered(hovered: Boolean) {
-        if (!hovered || !_controlsHidden.value) _controlsHovered.value = hovered
+    // An Exit from the old menu can arrive after Enter on its replacement or the bar.
+    private var hoverOwner: Any? = null
+    fun setControlsHovered(hovered: Boolean, owner: Any = this) {
+        if (hovered && controlsAwaitingTap) return
+        if (!hovered && owner !== hoverOwner) return
+        hoverOwner = if (hovered) owner else null
+        _controlsHovered.value = hovered
     }
     private val _controlsHidden = MutableStateFlow(false)
     val controlsHidden = _controlsHidden.asStateFlow()
     fun dismissControls() {
+        closeBarMenus()
         _controlsHidden.value = true
+        hoverOwner = null
         _controlsHovered.value = false
     }
-    fun holdControls(open: Boolean) {
-        _controlsHold.value = (_controlsHold.value + if (open) 1 else -1).coerceAtLeast(0)
-    }
+    // A short press can start and finish between frames. Remember its leading edge
+    // separately from the hold count so it can restart the timer in the same menu.
+    private val _controlsPress = MutableStateFlow(0L)
+    internal val controlsPress = _controlsPress.asStateFlow()
 
-    /**
-     * The 字幕 menus open: their panels sit where the subtitles are, so while one is up the
-     * subtitles show at the top of the picture, where a track chosen or a style changed can be
-     * seen as it happens — and with the settings open a quiet stretch keeps a line up to judge
-     * by. Counted, like [holdControls]: one menu's close can land after the next one's open.
-     */
-    data class SubtitleMenus(val tracks: Int = 0, val settings: Int = 0) {
-        val preview: Boolean get() = tracks > 0 || settings > 0
-        val keepLine: Boolean get() = settings > 0
-    }
-    private val _subtitleMenus = MutableStateFlow(SubtitleMenus())
-    val subtitleMenus: StateFlow<SubtitleMenus> = _subtitleMenus
-    fun holdSubtitleMenu(settings: Boolean, open: Boolean) {
-        val step = if (open) 1 else -1
-        val now = _subtitleMenus.value
-        _subtitleMenus.value =
-            if (settings) now.copy(settings = (now.settings + step).coerceAtLeast(0))
-            else now.copy(tracks = (now.tracks + step).coerceAtLeast(0))
+    fun holdControls(open: Boolean) {
+        if (open && _controlsHold.value == 0 && !_controlsHidden.value) _controlsPress.value++
+        _controlsHold.value = (_controlsHold.value + if (open) 1 else -1).coerceAtLeast(0)
     }
 
     // A–B repeat: one cycle button drops A, then B, then clears; the position ticker loops.
@@ -1449,7 +1456,7 @@ class PlaybackViewModel(
                 // …else the picture as it is shown, copied off its Surface at the film's own size: the system's
                 // MediaMetadataRetriever gave a black frame on the headset (B3110, OS 6.2) for every file tried —
                 // a 4K HEVC Main10 remux and a 1080p H.264 alike — though it gave one on the emulator.
-                val surface = if (_immersive.value && sphereReady) sphereSurface else pictureSurface()
+                val surface = if (_immersive.value && sphereReady) panelSurface else pictureSurface()
                 val size = manager.videoPixels()
                 if (manager.captureFrame(png) ||
                     (surface != null && size != null &&
@@ -1654,9 +1661,14 @@ class PlaybackViewModel(
      */
     private suspend fun giveSurfaceEarly() = withContext(Dispatchers.Main.immediate) {
         if (manager !is SwitchingEngine || panelSurface != null) return@withContext
-        val texture = panelTexture ?: SurfaceRenderTexture().apply { toGlobal() }.also { panelTexture = it }
-        panelSurface = texture.acquireSurface()
+        windowTexture()
         if (!_immersive.value && screenPose() == null) manager.setVideoSurface(panelSurface)
+    }
+
+    private fun windowTexture(): SurfaceRenderTexture {
+        val texture = panelTexture ?: SurfaceRenderTexture().apply { toGlobal() }.also { panelTexture = it }
+        if (panelSurface == null) panelSurface = texture.acquireSurface()
+        return texture
     }
 
     /**
@@ -1685,8 +1697,7 @@ class PlaybackViewModel(
                 panelW = windowW
                 panelH = windowH
                 _frameRect.value = frameRectOf(windowW, windowH, com.therealityteam.videoplayer.data.playback.FrameCrop.NONE, windowW, windowH)
-                val texture = panelTexture ?: SurfaceRenderTexture().apply { toGlobal() }.also { panelTexture = it }
-                if (panelSurface == null) panelSurface = texture.acquireSurface()
+                windowTexture()
                 if (!_immersive.value && screenPose() == null) manager.setVideoSurface(panelSurface)
                 // The flat panel's shape is gone from it: made again when the film is flat once more.
                 panelShape = null
@@ -1695,8 +1706,7 @@ class PlaybackViewModel(
             }
             manager is SwitchingEngine -> {
                 clearPortal(entity)
-                val texture = panelTexture ?: SurfaceRenderTexture().apply { toGlobal() }
-                    .also { panelTexture = it }
+                val texture = windowTexture()
                 var shape = PanelShape(panelW, panelH, dimension, crop)
                 // The window's first panel, its mesh made off the main thread for a shape the film's
                 // own overtook meanwhile (the decoder has the surface from the start, and finds out
@@ -1724,7 +1734,6 @@ class PlaybackViewModel(
                     stretch(entity, 1f, 1f)
                 }
                 standIn?.let { stretch(entity, it.width / shape.width, it.height / shape.height) }
-                if (panelSurface == null) panelSurface = texture.acquireSurface()
                 if (!_immersive.value && screenPose() == null) manager.setVideoSurface(panelSurface)
             }
             manager is PlaybackManager -> {
@@ -1747,7 +1756,7 @@ class PlaybackViewModel(
         // The place's screen shows the same film: fitted again whenever the panel is.
         if (screenPose() != null) ensureScreen()
         // Made (or fitted) while the film is in 沉浸空间: the panel stays hidden behind the sphere's picture.
-        if (_immersive.value && sphereReady) entity.enabled = false
+        if (_immersive.value && sphereReady && !enteringSphere) entity.enabled = false
         if (pictureHeld) entity.enabled = false
         return entity
     }
@@ -1763,7 +1772,7 @@ class PlaybackViewModel(
         if (pictureHeld == held) return
         pictureHeld = held
         // The panel only, as routePicture() would show it — not the engine's surface (mpv takes one again from scratch).
-        val inWindow = (_immersive.value && !sphereReady) || (!_immersive.value && screenPose() == null)
+        val inWindow = (_immersive.value && (!sphereReady || enteringSphere)) || (!_immersive.value && screenPose() == null)
         panel?.enabled = inWindow && !_capture.value && !held
     }
 
@@ -1852,19 +1861,16 @@ class PlaybackViewModel(
         val engine = manager as? SwitchingEngine
         val hidden = _capture.value
         when {
-            // The sphere still being made (the stage's opening keeps the engine busy a few seconds): the
-            // film stays in the window meanwhile, and goes round the viewer once its sphere is in.
-            _immersive.value && !sphereReady -> {
-                screen?.enabled = false
-                sphere?.enabled = false
-                panel?.enabled = !hidden && !pictureHeld
-                engine?.setVideoSurface(panelSurface)
-            }
             _immersive.value -> {
                 screen?.enabled = false
-                panel?.enabled = false
-                sphere?.enabled = true
-                engine?.setVideoSurface(sphereSurface ?: panelSurface)
+                engine?.setVideoSurface(panelSurface)
+                // Full Space can be attached before the compositor displays it. Keep
+                // playing in the window through the transition, then flip both
+                // entities in the same scene update. Never draw the film twice.
+                val showSphere = sphereReady && !enteringSphere
+                sphere?.enabled = showSphere
+                panel?.enabled = !showSphere && !hidden && !pictureHeld
+                if (showSphere) prepareWindowReturn()
             }
             screenPose() != null -> {
                 val entity = ensureScreen()
@@ -2017,11 +2023,18 @@ class PlaybackViewModel(
     private var sphereLayout: com.therealityteam.videoplayer.data.playback.PanoLayout? = null
     private var sphereJob: Job? = null
 
-    /** Whether the sphere is made and its picture can go on it ([buildSphere] done). */
-    private val sphereReady: Boolean get() = sphere != null && sphereLayout != null && !sphereBuilding
+    // An already visible sphere stays live until its replacement mesh is bound.
+    private val sphereReady: Boolean
+        get() = sphereLayout != null && sphere?.let { !sphereBuilding || it.enabled } == true
 
     /** A sphere for a new layout is being made (from [buildSphere]'s start until its picture can go on). */
     private var sphereBuilding = false
+
+    private fun cancelSphereBuild() {
+        sphereJob?.cancel()
+        sphereJob = null
+        sphereBuilding = false
+    }
 
     /**
      * (Re)makes the sphere for the playing file's layout — a flat film taken into 沉浸空间 by hand is
@@ -2034,20 +2047,22 @@ class PlaybackViewModel(
         val layout = _pano.value ?: com.therealityteam.videoplayer.data.playback.PanoLayout.of(
             ProjectionMode.EQ360, stereo?.takeIf { it == StereoMode.SBS || it == StereoMode.OU } ?: StereoMode.MONO,
         )
-        if (layout == sphereLayout && sphereJob?.isActive != true) { routePicture(); return }
-        if (layout == sphereLayout) return
-        sphereJob?.cancel()
+        // A → B → A must cancel B even when A is still on screen.
+        cancelSphereBuild()
+        if (layout == sphereLayout) {
+            routePicture()
+            return
+        }
         sphereBuilding = true
         sphereJob = scope.launch {
             val began = android.os.SystemClock.elapsedRealtime()
             val mesh = sphereMeshFor(layout)
+            if (sphereJob !== coroutineContext[Job] || sphere !== entity || !_immersive.value) return@launch
             val t1 = android.os.SystemClock.elapsedRealtime()
             val dimension = stereoToDimension(layout.shownStereo)
             when (manager) {
                 is SwitchingEngine -> {
-                    val texture = sphereTexture ?: SurfaceRenderTexture().apply { toGlobal() }.also { sphereTexture = it }
-                    VideoEntityAssembler.assembleSurfacePano(entity, texture, mesh, dimension)
-                    if (sphereSurface == null) sphereSurface = texture.acquireSurface()
+                    VideoEntityAssembler.assembleSurfacePano(entity, windowTexture(), mesh, dimension)
                 }
                 is PlaybackManager -> VideoEntityAssembler.assemblePano(entity, manager.player, mesh, dimension)
             }
@@ -2246,13 +2261,13 @@ class PlaybackViewModel(
 
     private fun showPortal(entity: Entity, layout: com.therealityteam.videoplayer.data.playback.PanoLayout) {
         val size = windowW to windowH
-        if (portalFor == layout to size) { lookInWindow(); return }
         portalJob?.cancel()
+        if (portalFor == layout to size) { lookInWindow(); return }
         portalJob = scope.launch {
             val began = android.os.SystemClock.elapsedRealtime()
             val mesh = sphereMeshFor(layout)
             val texture = panelTexture ?: return@launch
-            if (_pano.value != layout || panel !== entity) return@launch
+            if (portalJob !== coroutineContext[Job] || _pano.value != layout || panel !== entity) return@launch
             val world = portalWorld ?: Entity().apply {
                 setName("aura_pano_world")
                 components.set(com.pico.spatial.core.ecs.PortalWorldComponent())
@@ -2363,8 +2378,38 @@ class PlaybackViewModel(
         }
     }
 
+    private var enteringSphere = false
+    private var panelHandoff: Job? = null
+
+    private fun finishPanelHandoff() {
+        panelHandoff?.cancel()
+        panelHandoff = null
+        enteringSphere = false
+    }
+
+    /** A window taken straight into Full Space still needs its portal on the way back. */
+    private fun prepareWindowReturn() {
+        if (panel != null && panelShape != null && _pano.value != null && manager is SwitchingEngine) ensurePanel()
+    }
+
     fun setImmersive(value: Boolean) {
+        if (!value) {
+            finishPanelHandoff()
+            prepareWindowReturn()
+        } else if (!_immersive.value && panel?.enabled == true && manager is SwitchingEngine) {
+            // A panorama opened directly already has a window portal (no flat panelShape).
+            // It needs the same handoff as a flat movie taken into Full Space.
+            enteringSphere = true
+            panelHandoff = scope.launch {
+                com.therealityteam.videoplayer.ui.immersive.StageScenes.open.first { it > 0 }
+                delay(STAGE_TRANSITION_MS)
+                panelHandoff = null
+                enteringSphere = false
+                if (_immersive.value) routePicture()
+            }
+        }
         _immersive.value = value
+        if (!value) cancelSphereBuild()
         if (value) {
             _cinemaDim.value = false
             cancelEntering()
@@ -2403,6 +2448,8 @@ class PlaybackViewModel(
         _closeStage.value = false
         environmentScene.discardPendingRead(keep = env)
         _environment.value = env
+        finishPanelHandoff()
+        cancelSphereBuild()
         _immersive.value = false
         _cinemaDim.value = false
         routePicture()
@@ -2623,6 +2670,7 @@ class PlaybackViewModel(
     }
 
     private fun startItem(item: MediaItem, overrideStartMs: Long? = null) {
+        cancelSphereBuild()
         finishServerPlayback()
         val previousPath = _current.value?.path
         if (previousPath != item.path) SharedVideoAccess.release(previousPath)
@@ -3887,14 +3935,22 @@ class PlaybackViewModel(
     }
 
     /** Manually correct the 3D / projection mode and re-bind the render entities. */
-    fun setVideoMode(stereo: StereoMode, projection: ProjectionMode) {
+    fun setVideoMode(stereo: StereoMode, projection: ProjectionMode, openingStage: Boolean = false) {
         val item = _current.value ?: return
         val flags = item.video.copy(stereo = stereo, projection = projection, userOverridden = true)
         repo.setVideoFlags(item.id, flags)
         _current.value = item.copy(video = flags)
         _pano.value = panoOf(_current.value!!)
-        if (panel != null) ensurePanel()
-        if (sphere != null && _immersive.value) buildSphere()
+        // Keep the working flat panel until the stage takes over. Converting it to a
+        // portal here removes its VideoComponent before the new stage is visible.
+        if (openingStage && manager is SwitchingEngine) {
+            _pano.value?.let(::prepareSphere)
+        } else if (panel != null) {
+            ensurePanel()
+        }
+        // The menu closes the stage for Flat. Keep the existing sphere until then.
+        if (_immersive.value && projection == ProjectionMode.FLAT) cancelSphereBuild()
+        else if (sphere != null && _immersive.value) buildSphere()
     }
 
     /**
@@ -3908,7 +3964,7 @@ class PlaybackViewModel(
      * the headset takes no screenshot of a spatial panel. In a sphere, its whole frame.
      */
     fun dumpFrame(name: String) {
-        val surface = (if (_immersive.value && sphereReady) sphereSurface else pictureSurface()) ?: return
+        val surface = (if (_immersive.value && sphereReady) panelSurface else pictureSurface()) ?: return
         val dir = appContext.getExternalFilesDir(null) ?: return
         val dest = java.io.File(dir, "frames/${name.replace(Regex("[^A-Za-z0-9._-]"), "_")}.jpg")
         scope.launch {
@@ -3929,7 +3985,7 @@ class PlaybackViewModel(
         // Surface may hold the last film's frame.)
         val immersed = _immersive.value && pano != null && sphereReady
         if (_immersive.value && pano != null && !immersed) return
-        val surface = (if (immersed) sphereSurface else pictureSurface()) ?: return
+        val surface = (if (immersed) panelSurface else pictureSurface()) ?: return
         val dest = com.therealityteam.videoplayer.data.playback.ResumeFrame.file(appContext.filesDir, item.id)
         if (dest.isFile && com.therealityteam.videoplayer.data.playback.ResumeFrame.settled(manager.position.value, manager.duration.value)) return
         val look = if (immersed) headLook() else panoLook.copy(fov = RESUME_VIEW_FOV)
@@ -4047,6 +4103,8 @@ class PlaybackViewModel(
         panoTilt = 0f
         panoRoll = 0f
         setSoundField(null)
+        finishPanelHandoff()
+        cancelSphereBuild()
         _immersive.value = false
         _cinemaDim.value = false
         cancelEntering()
@@ -4068,7 +4126,9 @@ class PlaybackViewModel(
 
 }
 
-/** How often a server that stopped answering mid-film is asked again, and how long it has to answer. */
+/** Allow the Full Space entrance animation to finish before exchanging the two views. */
+private const val STAGE_TRANSITION_MS = 750L
+
 /** 动态氛围光: how often the frame is looked at, how often the light moves, and how fast it follows (ms). */
 private const val AMBIENCE_LOG_TAG = "AuraAmbience"
 private const val AMBIENCE_SAMPLE_MS = 100L

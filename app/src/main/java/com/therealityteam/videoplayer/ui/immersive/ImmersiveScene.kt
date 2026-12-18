@@ -3,7 +3,6 @@ package com.therealityteam.videoplayer.ui.immersive
 import com.therealityteam.videoplayer.ui.player.barMenuOpen
 import com.therealityteam.videoplayer.ui.player.closeBarMenus
 import com.therealityteam.videoplayer.ui.player.dismissOpenBarMenu
-import com.therealityteam.videoplayer.ui.player.onPlaybackSurfaceTap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
@@ -129,9 +128,8 @@ fun ImmersiveScene() {
             PanoFollow.forgetCaptions()
         }
     }
-    // A click in the place round the viewer — the room, the sky, anything that is not a window — lands on walls of
-    // nothing [TAP_SHELL_REACH] off ([tapShell]). With a panel of the bar open it shuts the panel and the bar stays: a
-    // panel hears only clicks on the app's windows, and in a place the film is far off on its screen (2026-10-23).
+    // The room shell receives taps on the cinema screen outside the near-field window.
+    // Both targets toggle the complete set of controls, including an open menu.
     val context = androidx.compose.ui.platform.LocalContext.current
     val immersive by vm.immersive.collectAsState()
     val remoteAtEyeLevel by vm.remoteAtEyeLevel.collectAsState()

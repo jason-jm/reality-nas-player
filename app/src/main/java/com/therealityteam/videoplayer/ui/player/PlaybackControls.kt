@@ -1,7 +1,5 @@
 package com.therealityteam.videoplayer.ui.player
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.annotation.StringRes
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
@@ -65,9 +63,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -155,11 +150,6 @@ import com.therealityteam.videoplayer.player.SeatDistance
 import com.therealityteam.videoplayer.player.ViewingSeat
 import com.therealityteam.videoplayer.ui.theme.secondaryButtonColors
 import java.util.Locale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import com.therealityteam.videoplayer.ui.library.EpisodeNaming
 import com.therealityteam.videoplayer.ui.library.label
@@ -186,7 +176,6 @@ fun PlaybackControls(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onHeightChanged: (Dp) -> Unit = {},
-    menuCaptionClearance: Dp = 0.dp,
     canCollapse: Boolean = false,
 ) {
     val current by vm.current.collectAsState()
@@ -263,58 +252,15 @@ fun PlaybackControls(
         }
     }
 
-    // No background here — the Toolbar container provides the glass panel. A press or release
-    // anywhere on the bar — the gaps between the buttons are the bar too — restarts the auto-hide
-    // timer, and that is all a press does: it used to mark the bar as hovered as well, and as this
-    // platform never delivers the matching Exit (hover lives in the system process), one touch of the
-    // bar kept it up for the rest of the film. A pointer merely RESTING on the bar is still asked to
-    // hold it up when its input dispatches Enter and Exit.
-    //
-    // Measure the whole bar so captions and menus clear the actual two-row layout.
-    val geometry = remember { BarGeometry() }
+    // The visible plate is centered on the film edge using its measured two-row height.
     val hints = rememberPlaybackHintState(current?.id, openBarMenu.value, scrubbing)
-    CompositionLocalProvider(LocalBarGeometry provides geometry, LocalMenuCaptionClearance provides menuCaptionClearance, LocalPlaybackHint provides hints) {
+    CompositionLocalProvider(LocalPlaybackHint provides hints) {
         Column(
             modifier = modifier
                 .onSizeChanged { onHeightChanged(with(density) { it.height.toDp() }) }
-                // The bar's outer edge, for the panels that open above it (see panelLift).
-                .onGloballyPositioned { geometry.barTop = it.boundsInWindow().top }
                 .padding(horizontal = 10.dp, vertical = controlRowPadding)
-                .pointerInput(vm) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        vm.holdControls(true)
-                        try {
-                            do {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                            } while (event.changes.any { it.pressed })
-                        } finally {
-                            vm.setControlsHovered(false)
-                            vm.holdControls(false)
-                        }
-                    }
-                }
-                .pointerInput(vm) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            when (event.type) {
-                                PointerEventType.Enter -> vm.setControlsHovered(true)
-                                PointerEventType.Exit -> vm.setControlsHovered(false)
-                                // PICO can synthesize an unpressed Move at the end of a drag without a later Exit.
-                                PointerEventType.Move -> if (event.changes.any { it.pressed }) vm.touchControls()
-                                PointerEventType.Press, PointerEventType.Release -> {
-                                    vm.setControlsHovered(false)
-                                    vm.touchControls()
-                                }
-                                else -> Unit
-                            }
-                        }
-                    }
-                },
+                .then(if (immersive) Modifier.controlActivity(vm) else Modifier),
         ) {
-            // The bar leaving the screen takes the pointer off it, whatever Compose last reported.
-            DisposableEffect(Unit) { onDispose { vm.setControlsHovered(false) } }
             key(scrub) {
                 PlaybackTimeline(
                     positionMs = shownPosition,
@@ -379,10 +325,11 @@ fun PlaybackControls(
                 // What the picture is shown as: the file's own word (its metadata) counts, not only the name's.
                 val pano by vm.pano.collectAsState()
                 DisplayMenu(
-                    onHold = { vm.holdControls(it) },
                     stereo = pano?.stereo ?: current?.video?.stereo ?: StereoMode.MONO,
                     projection = pano?.projection ?: ProjectionMode.FLAT,
-                    onSelectFormat = { s, p -> vm.setVideoMode(s, p) },
+                    onSelectFormat = { s, p ->
+                        vm.setVideoMode(s, p, openingStage = !immersive && pano == null && p != ProjectionMode.FLAT)
+                    },
                     pano = pano,
                     onSelectPano = { p, lens -> if (lens == OWN_MESH) vm.clearPanoFormat() else vm.setPanoFormat(p, lens) },
                     onTurnPano = { vm.turnPano(it) },
@@ -510,6 +457,14 @@ private fun PlaybackReadout(
 /** A bar glyph's size inside its 48dp button. */
 private val BAR_GLYPH = 22.dp
 
+// A disabled SDK button leaves hover feedback to its parent. Clip that highlight
+// before the spatial effect, while leaving enabled controls and their badges intact.
+@Composable
+private fun barButtonHover(enabled: Boolean): Modifier {
+    val target = if (enabled) Modifier else Modifier.clip(CircleShape)
+    return target.holdPictureDismissal()
+}
+
 /**
  * A bar button: PICO's background-less icon button, as the Toolbar sample builds them. The Toolbar
  * is light system glass, so the glyph is the scheme's primary label (dark), and a disabled one fades
@@ -517,17 +472,19 @@ private val BAR_GLYPH = 22.dp
  */
 @Composable
 private fun BarButton(resId: Int, desc: String, onClick: () -> Unit, enabled: Boolean = true) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.width(BAR_BUTTON_WIDTH).toolbarButtonHint(desc, enabled),
-        enabled = enabled,
-        size = IconButtonDefaults.Regular,
-        colors = IconButtonDefaults.iconButtonColors(
-            containerColor = Color.Transparent,
-            contentColor = PicoTheme.colorScheme.labelPrimary,
-        ),
-    ) {
-        Icon(painter = painterResource(resId), contentDescription = desc, modifier = Modifier.size(BAR_GLYPH))
+    Box(barButtonHover(enabled)) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.width(BAR_BUTTON_WIDTH).toolbarButtonHint(desc, enabled),
+            enabled = enabled,
+            size = IconButtonDefaults.Regular,
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = PicoTheme.colorScheme.labelPrimary,
+            ),
+        ) {
+            Icon(painter = painterResource(resId), contentDescription = desc, modifier = Modifier.size(BAR_GLYPH))
+        }
     }
 }
 
@@ -535,16 +492,18 @@ private fun BarButton(resId: Int, desc: String, onClick: () -> Unit, enabled: Bo
 @Composable
 private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
     val desc = stringResource(if (isPlaying) R.string.pc_pause else R.string.pc_play)
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.toolbarButtonHint(desc),
-        size = IconButtonDefaults.Max,
-    ) {
-        Icon(
-            painter = painterResource(if (isPlaying) R.drawable.ic_pc_pause else R.drawable.ic_pc_play),
-            contentDescription = desc,
-            modifier = Modifier.size(24.dp),
-        )
+    Box(Modifier.holdPictureDismissal()) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.toolbarButtonHint(desc),
+            size = IconButtonDefaults.Max,
+        ) {
+            Icon(
+                painter = painterResource(if (isPlaying) R.drawable.ic_pc_pause else R.drawable.ic_pc_play),
+                contentDescription = desc,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 
@@ -567,8 +526,7 @@ private fun BarMenuButton(
     marked: Boolean = false,
 ) {
     val colors = PicoTheme.colorScheme
-    val geometry = LocalBarGeometry.current
-    Box(modifier = Modifier.onGloballyPositioned { geometry.buttonTop = it.boundsInWindow().top }) {
+    Box(barButtonHover(enabled)) {
         ToggleIconButton(
             checked = open,
             onCheckedChange = onOpenChange,
@@ -653,69 +611,22 @@ private fun SeekMarks(
     }
 }
 
-/** Menu placement follows the measured distance from its button to the top of the timeline. */
-@Stable
-private class BarGeometry {
-    var barTop by mutableFloatStateOf(Float.NaN)
-    var buttonTop by mutableFloatStateOf(Float.NaN)
-}
+/** Each menu owns a distinct token, even when a panel is rapidly replaced. */
+internal class BarMenu(val previewSubtitleStyle: Boolean)
 
-private val LocalBarGeometry = staticCompositionLocalOf { BarGeometry() }
-
-/** How far above its button a panel sits: past the bar's whole height, and a gap beyond its glass. */
-@Composable
-private fun panelLift(): Dp {
-    val gap = PANEL_GAP + LocalMenuCaptionClearance.current
-    val g = LocalBarGeometry.current
-    val above = g.buttonTop - g.barTop
-    if (above.isNaN() || above <= 0f) return gap + 8.dp
-    return with(LocalDensity.current) { above.toDp() } + gap
-}
-
-/**
- * Between a panel's foot and the bar's top edge. More than it looks it needs: the bar's glass reaches
- * past its content, and the panel floats in front of the window, so seen from the seat — below the
- * eye — it lands lower than laid out; at 16dp the two read as touching.
- */
-private val PANEL_GAP = 28.dp
-private val LocalMenuCaptionClearance = staticCompositionLocalOf { 0.dp }
-
-/** Keeps the bar on screen while a menu is open: the bar hides only when nothing holds it. */
-@Composable
-private fun HoldControls(hold: (Boolean) -> Unit) {
-    DisposableEffect(Unit) {
-        hold(true)
-        onDispose { hold(false) }
-    }
-}
-
-/**
- * Opens a menu when the launch intent asked for it (`-e aura.open_menu <name>`, one of
- * subtitle · subtitle_settings · audio · audio_settings · playlist · playback · display · more · info),
- * after a beat so the bar has laid out and the popup has an anchor to sit above.
- */
 /**
  * Which of the bar's menus is open: one at a time. Each kept a flag of its own and nothing closed one when
  * another opened — read off the headset, all eight panels stood open at once, stacked over the bar. (There is
  * one bar at a time.)
  */
-private val openBarMenu = mutableStateOf<Any?>(null)
+private val openBarMenu = mutableStateOf<BarMenu?>(null)
 
 /** Whether one of the bar's panels is open (read in composition, it follows). */
-fun barMenuOpen(): Boolean = openBarMenu.value != null
-
-/**
- * Shuts whichever of the bar's panels is open — for a click outside it that the panel itself never hears: on the
- * picture's layer, which takes the click for itself, or in the place round the viewer, which is no window at all
- * (2026-10-23: only a click on the bar shut a panel).
- */
-private var menuDismissedAt = -1_000L
+internal val activeBarMenu: BarMenu? get() = openBarMenu.value
+fun barMenuOpen(): Boolean = activeBarMenu != null
 
 fun closeBarMenus() {
-    if (openBarMenu.value != null) {
-        menuDismissedAt = android.os.SystemClock.uptimeMillis()
-        openBarMenu.value = null
-    }
+    openBarMenu.value = null
 }
 
 /** Back may arrive at the picture, the toolbar, or the space while the same popup is open. */
@@ -726,23 +637,10 @@ internal fun PlaybackViewModel.dismissOpenBarMenu(): Boolean {
     return true
 }
 
-/** A popup and its underlying surface can both receive one press. Window input includes its
- * down time; the spatial room recognizer only supplies the completed tap. */
-internal fun PlaybackViewModel.onPlaybackSurfaceTap(downAt: Long? = null) {
-    if (dismissOpenBarMenu()) return
-    val now = android.os.SystemClock.uptimeMillis()
-    when {
-        downAt != null && downAt <= menuDismissedAt -> showControls()
-        downAt == null && now - menuDismissedAt < 240L -> showControls()
-        controlsHidden.value -> showControls()
-        else -> dismissControls()
-    }
-}
-
 /** A bar menu's open flag, as a share of [openBarMenu]: opening it closes whichever other one was open. */
 @Composable
-private fun barMenuShown(): MutableState<Boolean> {
-    val me = remember { Any() }
+private fun barMenuShown(previewSubtitleStyle: Boolean = false): MutableState<Boolean> {
+    val me = remember(previewSubtitleStyle) { BarMenu(previewSubtitleStyle) }
     // Gone from the bar (the player closed) is closed, as its own flag was.
     DisposableEffect(me) { onDispose { if (openBarMenu.value === me) openBarMenu.value = null } }
     return remember(me) {
@@ -779,7 +677,7 @@ private fun OpenOnRequest(name: String, open: () -> Unit) {
  */
 @Composable
 private fun Panel(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    PlaybackMenuSurface(onDismiss, width = 480.dp, scrollContent = true, content = content)
+    PlaybackMenuSurface(onDismiss, width = PANEL_WIDTH, scrollContent = true, content = content)
 }
 
 /** A panel's headings, all one role: the label scale in the secondary label colour. */
@@ -852,9 +750,11 @@ private fun TwinSection(
 /**
  * The track lists get a wider panel than a Menu allows (480dp): subtitle files carry release
  * names — "Movie.Name.2023.1080p.BluRay.DTS-HD.MA.7.1.x265-GROUP.chs&eng.srt" — whose tail
- * is the part that matters. Same glass, same placement above the bar, on a SpatialPopup.
+ * is the part that matters. Lists scroll inside the panel and the other menus scroll as a whole.
  */
-private val LIST_PANEL_WIDTH = 640.dp
+internal val LIST_PANEL_WIDTH = 640.dp
+internal val PANEL_WIDTH = 480.dp
+internal val PANEL_MAX_HEIGHT = 600.dp
 private val LIST_MAX_HEIGHT = 520.dp
 
 @Composable
@@ -867,26 +767,39 @@ private fun PlaybackMenuSurface(
     onDismiss: () -> Unit, width: Dp, scrollContent: Boolean, content: @Composable ColumnScope.() -> Unit,
 ) {
     val hints = LocalPlaybackHint.current
-    val lift = panelLift()
-    SpatialPopup(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.width(width),
-        popupPositionProvider = key(lift) {
-            rememberSpatialPopupPositionProvider(
-                horizontalPlacement = HorizontalPlacement.alignEnd(),
-                verticalPlacement = VerticalPlacement.above(offset = -lift),
-            )
-        },
-        cornerRadius = 24.dp,
-        disableMaterialBackground = true,
-        defaultMinWidth = Dp.Unspecified,
-        defaultMinHeight = Dp.Unspecified,
-    ) {
+    LocalControlPanel.current.Show(width, onDismiss) {
         CompositionLocalProvider(LocalPlaybackHint provides hints) {
-            // Track lists own their bounded scroll areas. Settings panels scroll as a whole.
-            val scrolling = if (scrollContent) Modifier.heightIn(max = 600.dp).verticalScroll(rememberScrollState()) else Modifier
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(playbackSurfaceColor)
+            val scrolling = if (scrollContent) Modifier.heightIn(max = PANEL_MAX_HEIGHT).verticalScroll(rememberScrollState()) else Modifier
+            Column(Modifier.width(width).clip(RoundedCornerShape(24.dp)).background(playbackSurfaceColor)
                 .then(scrolling).padding(horizontal = 16.dp, vertical = 8.dp), content = content)
+        }
+    }
+}
+
+/** The panorama remote follows the viewer. Anchor the popup to the entire plate so
+ * switching buttons never moves its center or the remote itself. */
+@Composable
+internal fun RemoteBarPlate(content: @Composable () -> Unit) {
+    val slot = remember { ControlPanel() }
+    Box {
+        CompositionLocalProvider(LocalControlPanel provides slot) {
+            BarPlate(Modifier.width(PLAYBACK_CONTROLS_WIDTH), content)
+        }
+        val menu = slot.menu?.takeIf { barMenuOpen() } ?: return@Box
+        key(menu) {
+            SpatialPopup(
+                onDismissRequest = menu.onDismiss,
+                modifier = Modifier.width(menu.width),
+                popupPositionProvider = rememberSpatialPopupPositionProvider(
+                    horizontalPlacement = HorizontalPlacement.center(),
+                    verticalPlacement = VerticalPlacement.above(offset = sharedMenuPadding),
+                ),
+                cornerRadius = 24.dp,
+                disableMaterialBackground = true,
+                defaultMinWidth = Dp.Unspecified,
+                defaultMinHeight = Dp.Unspecified,
+                content = { menu.content() },
+            )
         }
     }
 }
@@ -1730,7 +1643,6 @@ private fun boostIcon(step: Int): Int = when (step) {
 /** 显示 — how the picture is shown: format, aspect, and which space it plays in. */
 @Composable
 private fun DisplayMenu(
-    onHold: (Boolean) -> Unit,
     stereo: StereoMode,
     projection: ProjectionMode,
     onSelectFormat: (StereoMode, ProjectionMode) -> Unit,
@@ -1778,6 +1690,7 @@ private fun DisplayMenu(
     var show by barMenuShown()
     // The environments get a page of their own: a grid of pictures would crowd the settings above.
     var environments by remember { mutableStateOf(false) }
+    LaunchedEffect(show) { if (!show) environments = false }
     val space = when {
         immersive -> Space.IMMERSIVE
         cinemaDim -> Space.CINEMA
@@ -1796,7 +1709,6 @@ private fun DisplayMenu(
         OpenOnRequest("display") { show = true }
         OpenOnRequest("environments") { show = true; environments = true }
         if (show) {
-            HoldControls(onHold)
             Panel(onDismiss = { show = false; environments = false }) {
                 if (environments) {
                     EnvironmentPage(
@@ -2293,8 +2205,6 @@ private fun SubtitleTracksMenu(vm: PlaybackViewModel) {
         )
         OpenOnRequest("subtitle") { show = true }
         if (show) {
-            HoldControls { vm.holdControls(it) }
-            HoldControls { vm.holdSubtitleMenu(settings = false, open = it) }
             ListPanel(onDismiss = { show = false }) {
                 // Subtitle files of pictures beside the film (a release's VobSub): only mpv draws them.
                 val engine = vm.manager as? com.therealityteam.videoplayer.data.playback.SwitchingEngine
@@ -2347,7 +2257,7 @@ private fun SubtitleTracksMenu(vm: PlaybackViewModel) {
 @Composable
 private fun SubtitleSettingsMenu(vm: PlaybackViewModel) {
     val ctx = LocalContext.current
-    var show by barMenuShown()
+    var show by barMenuShown(previewSubtitleStyle = true)
     val scale by vm.subtitleScale.collectAsState()
     val raise by vm.subtitleRaise.collectAsState()
     val style by vm.subtitleStyle.collectAsState()
@@ -2368,8 +2278,6 @@ private fun SubtitleSettingsMenu(vm: PlaybackViewModel) {
         )
         OpenOnRequest("subtitle_settings") { show = true }
         if (show) {
-            HoldControls { vm.holdControls(it) }
-            HoldControls { vm.holdSubtitleMenu(settings = true, open = it) }
             Panel(onDismiss = { show = false }) {
                 // ASS only: the fansub's own typesetting, or the reader's look below. Size applies either way.
                 if (isTypeset) {
@@ -2579,7 +2487,6 @@ private fun AudioTracksMenu(vm: PlaybackViewModel) {
         BarMenuButton(R.drawable.ic_pc_audio, stringResource(R.string.pc_audio), open = show, onOpenChange = { show = it })
         OpenOnRequest("audio") { show = true }
         if (show) {
-            HoldControls { vm.holdControls(it) }
             ListPanel(onDismiss = { show = false }) {
                 PanelSection(if (tracks.size > 1) stringResource(R.string.pc_audio_n, tracks.size) else stringResource(R.string.pc_audio)) {
                     if (tracks.isEmpty()) {
@@ -2638,7 +2545,6 @@ private fun AudioSettingsMenu(vm: PlaybackViewModel) {
         )
         OpenOnRequest("audio_settings") { show = true }
         if (show) {
-            HoldControls { vm.holdControls(it) }
             Panel(onDismiss = { show = false }) {
                 // 音画同步 — nudge the sound against the picture in 0.1s steps.
                 PanelSection(stringResource(R.string.pc_av_sync)) {
@@ -2705,7 +2611,6 @@ private fun PlaybackMenu(vm: PlaybackViewModel) {
         )
         OpenOnRequest("playback") { show = true }
         if (show) {
-            HoldControls { vm.holdControls(it) }
             Panel(onDismiss = { show = false }) {
                 // 逐帧 at the heading's end: one picture back or on, paused — the slowest speed there is.
                 PanelSection(
@@ -2836,7 +2741,6 @@ private fun PlaylistMenu(vm: PlaybackViewModel) {
         )
         OpenOnRequest("playlist") { show = true }
         if (show) {
-            HoldControls { vm.holdControls(it) }
             ListPanel(onDismiss = { show = false }) {
                 PanelSection(if (queue.size > 1) stringResource(R.string.pc_queue_n, queue.size) else stringResource(R.string.pc_queue)) {
                     val told by vm.told.collectAsState()
@@ -3005,7 +2909,6 @@ private fun MoreMenu(vm: PlaybackViewModel) {
         OpenOnRequest("more") { show = true }
         OpenOnRequest("info") { showInfo = true }
         if (show) {
-            HoldControls { vm.holdControls(it) }
             Panel(onDismiss = { show = false }) {
                 PanelSection(stringResource(R.string.pc_tools)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
@@ -3041,7 +2944,6 @@ private fun MoreMenu(vm: PlaybackViewModel) {
             }
         }
         if (showInfo) {
-            HoldControls { vm.holdControls(it) }
             // Re-read every second while open: the decoder line fills in and the frame tally is live.
             val info by produceState(vm.manager.mediaInfo(), current?.id) {
                 while (true) {

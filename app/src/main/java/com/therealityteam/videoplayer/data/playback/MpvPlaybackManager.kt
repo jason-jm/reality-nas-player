@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -85,6 +86,13 @@ class MpvPlaybackManager(context: Context) : PlayerEngine, MPVLib.EventObserver,
 
     private var created = false
     private var surface: Surface? = null
+
+    // The classic gpu VO's timer queries can wedge ANGLE on the virtual GPU, even
+    // on a flat stream. Use libplacebo there. Keep the headset's native path.
+    private val videoOutput = when (Build.HARDWARE) {
+        "ranchu", "goldfish" -> "gpu-next"
+        else -> "gpu"
+    }
     private var uri: String? = null
     private var sidecars: List<SidecarSubtitle> = emptyList()
     /** Whether the file being opened got as far as loading — an end before that is a failure. */
@@ -136,7 +144,7 @@ class MpvPlaybackManager(context: Context) : PlayerEngine, MPVLib.EventObserver,
                 // A config dir of its own holding only fonts.conf, which libass's fontconfig reads.
                 "config" to "yes",
                 "config-dir" to configDir.absolutePath,
-                "vo" to "gpu",
+                "vo" to videoOutput,
                 "gpu-context" to "android",
                 "opengl-es" to "yes",
                 // The old codecs have no decoder but FFmpeg's; the hardware takes what it knows.
@@ -222,7 +230,7 @@ class MpvPlaybackManager(context: Context) : PlayerEngine, MPVLib.EventObserver,
                     MPVLib.setPropertyString("vo", "null")
                     MPVLib.setOptionString("force-window", "no")
                     val until = SystemClock.uptimeMillis() + DETACH_WAIT_MS
-                    while (MPVLib.getPropertyString("current-vo") == "gpu" && SystemClock.uptimeMillis() < until) {
+                    while (MPVLib.getPropertyString("current-vo") == videoOutput && SystemClock.uptimeMillis() < until) {
                         Thread.sleep(5)
                     }
                     MPVLib.detachSurface()
@@ -240,7 +248,7 @@ class MpvPlaybackManager(context: Context) : PlayerEngine, MPVLib.EventObserver,
             call {
                 MPVLib.attachSurface(target)
                 MPVLib.setOptionString("force-window", "yes")
-                MPVLib.setPropertyString("vo", "gpu")
+                MPVLib.setPropertyString("vo", videoOutput)
             }
             sizeSurface()
             pendingLoad?.let { load -> call { MPVLib.command(load) } }

@@ -47,8 +47,6 @@ data class CaptionLook(
     val color: Int,
     val outlineDp: Int,
     val keepStyles: Boolean,
-    /** A 字幕 panel is open: its bottom lane joins the top one, as in the window. */
-    val preview: Boolean,
     /** A flat film's frame on this face. The panorama's head-following caption panel has no film frame. */
     val frameRect: FrameRect? = null,
     val lanes: ClosedFloatingPointRange<Float> = 0f..1f,
@@ -292,7 +290,7 @@ internal object CaptionPainter {
         for (cue in cues) {
             val image = cue.bitmap
             val bounds = frame?.let { cue.pictureBounds(it, FACE_PX.toFloat(), faceHeight, look.scale,
-                look.raise * faceHeight, look.preview) }
+                look.raise * faceHeight) }
             if (image == null || bounds == null) {
                 laneCues.add(cue)
             } else {
@@ -309,7 +307,7 @@ internal object CaptionPainter {
                 if (rect.intersects(0f, 0f, FACE_PX.toFloat(), faceHeight)) pictures.add(image to rect)
             }
         }
-        val lanes = laneCues.groupBy { if (look.preview && it.placement == CuePlacement.BOTTOM) CuePlacement.TOP else it.placement }
+        val lanes = laneCues.groupBy { it.placement }
         val placed = lanes.mapNotNull { (lane, group) ->
             val blocks = group.mapNotNull { block(it, look, k, kt, laneWidth) }
             if (blocks.isEmpty()) return@mapNotNull null

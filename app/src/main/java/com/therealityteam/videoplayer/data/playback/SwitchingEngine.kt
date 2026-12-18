@@ -355,6 +355,8 @@ class SwitchingEngine(context: Context, val exo: ExoPlaybackManager) : PlayerEng
 
     /** The render target: the panel's Surface, a place's screen, the sphere — or none. */
     fun setVideoSurface(target: Surface?) {
+        // Rebinding the same Surface also re-arms Media3's first-frame callbacks.
+        if (surface === target) return
         surface = target
         when (val e = active.value) {
             exo -> exo.setVideoSurface(target)

@@ -16,7 +16,7 @@ internal val playbackSurfaceColor: Color
     @Composable get() = if (PicoTheme.colorScheme.labelPrimary.luminance() < 0.5f) Color(0xFFC6C9C7) else Color(0xFF343837)
 
 internal val controlRowPadding = 3.dp
-private val platePadding = 6.dp
+internal val platePadding = 6.dp
 private val visibleRailInset = 26.dp
 
 /** Space above the visible plate for the seek badge and the upper half of the grab target. */
@@ -26,7 +26,7 @@ internal val playbackPreviewOverhang
 @Composable
 fun BarPlate(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier) {
-        Box(Modifier.matchParentSize().padding(top = playbackPreviewOverhang)
+        Box(Modifier.matchParentSize().holdPictureDismissal().padding(top = playbackPreviewOverhang)
             .background(playbackSurfaceColor, RoundedCornerShape(26.dp)))
         Box(Modifier.padding(platePadding)) { content() }
     }

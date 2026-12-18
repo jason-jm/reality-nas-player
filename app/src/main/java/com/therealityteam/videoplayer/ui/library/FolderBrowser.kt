@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +62,9 @@ fun FolderBrowser(
     showAdult: Boolean,
     path: FolderTree.Path?,
     onPath: (FolderTree.Path?) -> Unit,
+    initialScrollIndex: Int,
+    initialScrollOffset: Int,
+    onScroll: (Int, Int) -> Unit,
     onPlay: (MediaItem, List<MediaItem>) -> Unit,
     modifier: Modifier = Modifier,
     playIndex: Int? = null,
@@ -96,8 +101,15 @@ fun FolderBrowser(
         files.getOrNull(n - 1)?.let { onPlay(it, files) }
         onPlayIndexHandled()
     }
-    val listState = rememberLazyListState()
-    LaunchedEffect(path) { listState.scrollToItem(0) }
+    // Start a new list on navigation, but restore the existing one on return from the
+    // player. A rebuilt tree (e.g. updated watch progress) must not reset the viewport.
+    val listState = key(path, query) {
+        rememberLazyListState(initialScrollIndex, initialScrollOffset)
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) -> onScroll(index, offset) }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TitleBar(
@@ -269,13 +281,14 @@ private fun fileAbout(ctx: android.content.Context, item: MediaItem, card: Media
     return listOfNotNull(title, episode).joinToString(" · ").ifBlank { null }
 }
 
-/** How far the file was watched: 已看完, or 看到 12:30 — nothing for one never started. */
-private fun fileState(ctx: android.content.Context, item: MediaItem): String? {
+// Keep the trailing slot even for a new film. The PICO list item otherwise grows
+// taller when the first progress label appears, moving every row below it on return.
+private fun fileState(ctx: android.content.Context, item: MediaItem): String {
     val p = item.progress
     return when {
         p.watched -> ctx.getString(R.string.folders_watched)
         p.started && p.positionMs >= 1_000 -> ctx.getString(R.string.folders_at, formatClock(p.positionMs))
-        else -> null
+        else -> ""
     }
 }
 
