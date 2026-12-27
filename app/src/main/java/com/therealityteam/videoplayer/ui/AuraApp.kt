@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import com.therealityteam.videoplayer.ui.common.SideRowGap
+import com.therealityteam.videoplayer.ui.common.MasterWidth
 import com.therealityteam.videoplayer.ui.common.hoverDebug
 import com.therealityteam.videoplayer.ui.library.BecauseYouWatched
 import com.therealityteam.videoplayer.ui.library.HistoryBuckets
@@ -90,6 +90,8 @@ import com.therealityteam.videoplayer.ui.library.PRIMARY_SECTIONS
 import com.therealityteam.videoplayer.ui.library.SECONDARY_SECTIONS
 import com.therealityteam.videoplayer.ui.library.LibSort
 import com.therealityteam.videoplayer.ui.library.SortChip
+import com.therealityteam.videoplayer.ui.library.FeaturedHome
+import com.therealityteam.videoplayer.ui.library.LibrarySurface
 import com.therealityteam.videoplayer.ui.library.LibraryGrouping
 import com.therealityteam.videoplayer.ui.library.LibraryNavState
 import com.therealityteam.videoplayer.ui.library.LibraryTaskProgress
@@ -195,6 +197,10 @@ private fun AuraAppContent() {
 
     val settingsRepo = remember { GlobalContext.get().get<com.therealityteam.videoplayer.data.repository.SettingsRepository>() }
     var view by remember { mutableStateOf(nav.view) }
+    var featured by rememberSaveable {
+        mutableStateOf(nav.featuredOpen ?: (settingsRepo.get().featured.startHere && configuredSources.any { it.enabled && !it.directEmby }))
+    }
+    LaunchedEffect(featured) { nav.featuredOpen = featured }
     var query by remember { mutableStateOf(nav.query) }
     // The wall's order: remembered across sessions (settings) and across the window closing (nav).
     var sort by remember {
@@ -561,6 +567,7 @@ private fun AuraAppContent() {
             }
             r == "library" || r.startsWith("view:") || r.startsWith("search:") -> {
                 showSettings = false; settingsPage = null; showSources = false; fixMatchId = null; selectedKey = null; foldersOpen = false; downloadsOpen = false
+                featured = false
                 if (r.startsWith("view:")) LibSection.entries.firstOrNull { it.name.equals(r.removePrefix("view:"), ignoreCase = true) }?.let { view = it }
                 query = if (r.startsWith("search:")) raw.substringAfter(':') else ""
             }
@@ -726,6 +733,7 @@ private fun AuraAppContent() {
     // them. The title bar says what was searched for and how much came back, no shelf is marked
     // while it is on, and picking a shelf ends it.
     val searching = query.isNotBlank()
+    val featuredShown = featured && !searching && !foldersOpen && !downloadsOpen
     // Filtered and ordered once per change, not on every recomposition — AuraApp recomposes with each
     // progress tick of a scrape and each keystroke in the search box, and this sorts the library.
     // 历史 is a timeline: it is always in the order things were watched, whatever order the other
@@ -909,8 +917,8 @@ private fun AuraAppContent() {
     // …less the cards taken out of it from their long-press menus, until each is watched again.
     val continueHidden = remember { GlobalContext.get().get<com.therealityteam.videoplayer.data.repository.ContinueHiddenStore>() }
     val hiddenFromContinue by continueHidden.all.collectAsState()
-    val resume = remember(personalWall, wallLive, view, searching, showAdult, wallFilter.isActive, hiddenFromContinue) {
-        if (!wallLive || view != LibSection.ALL || searching || wallFilter.isActive) emptyList()
+    val resume = remember(personalWall, wallLive, view, searching, showAdult, wallFilter.isActive, hiddenFromContinue, featuredShown) {
+        if (!wallLive || (!featuredShown && (view != LibSection.ALL || searching || wallFilter.isActive))) emptyList()
         else ContinueWatching.of(
             if (showAdult) personalWall else personalWall.filterNot { it.category == LibCategory.ADULT },
             hidden = hiddenFromContinue,
@@ -1170,13 +1178,24 @@ private fun AuraAppContent() {
     SystemBack(enabled = query.isNotEmpty() || (foldersOpen && folderPath != null), what = "the wall steps back") {
         if (query.isNotEmpty()) query = "" else folderPath = folderPath?.parent
     }
-    Row(modifier = Modifier.fillMaxSize()) {
+    LibrarySurface(
+        featured = featuredShown, groups = groups, ready = wallLive, showAdult = showAdult, nav = nav,
+        settings = settingsRepo.get().featured,
+    ) { scene ->
         Sidebar(
-            current = if (searching || foldersOpen || downloadsOpen) null else view,
+            current = if (featuredShown || searching || foldersOpen || downloadsOpen) null else view,
+            featured = featuredShown,
+            onFeatured = {
+                featured = true
+                view = LibSection.ALL
+                query = ""
+                foldersOpen = false
+                downloadsOpen = false
+            },
             query = query,
             // A search is the wall's (or 文件夹's), so typing leaves 已下载 for it.
             onQuery = { query = it; if (it.isNotBlank()) downloadsOpen = false },
-            onSelect = { view = it; query = ""; foldersOpen = false; downloadsOpen = false },
+            onSelect = { featured = false; view = it; query = ""; foldersOpen = false; downloadsOpen = false },
             foldersOpen = foldersOpen,
             onFolders = { foldersOpen = true; downloadsOpen = false; query = "" },
             downloadsOpen = downloadsOpen,
@@ -1195,7 +1214,24 @@ private fun AuraAppContent() {
             },
             onSettings = { showSettings = true },
         )
-        if (downloadsOpen) {
+        if (scene != null) {
+            CompositionLocalProvider(LocalCardMenu provides cardMenu.takeIf { wallLive }, LocalWallSort provides LibSort.RECENT) {
+                FeaturedHome(
+                    scene = scene, ready = wallLive, resume = resume,
+                    onTune = { settingsPage = "featured"; showSettings = true },
+                    onPlay = { group, item -> play(item, PlayQueue.of(group, item)) },
+                    onOpen = { open(it.key) },
+                    onSection = { section ->
+                        featured = false
+                        view = section
+                        wallFilter = WallFilter()
+                        if (section in SECONDARY_SECTIONS) moreOpen = true
+                    },
+                    onSources = { showSources = true },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+        } else if (downloadsOpen) {
             com.therealityteam.videoplayer.ui.library.DownloadsPage(
                 downloader = downloadActions!!.downloader,
                 items = items,
@@ -1510,6 +1546,8 @@ private fun WallEmptyState(
 @Composable
 private fun Sidebar(
     current: LibSection?,
+    featured: Boolean,
+    onFeatured: () -> Unit,
     query: String,
     onQuery: (String) -> Unit,
     onSelect: (LibSection) -> Unit,
@@ -1527,10 +1565,8 @@ private fun Sidebar(
     onScrape: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    // PICO's SideNavigation, at the width its spec gives a 1280dp window, with the search box in
-    // its header as the spec's anatomy has it; it scrolls its own sections.
     SideNavigation(
-        modifier = Modifier.fillMaxHeight().width(316.dp),
+        modifier = Modifier.fillMaxHeight().width(MasterWidth),
         // The header sits at the window's top edge; the search box keeps the window's inset from it.
         header = {
             SearchField(
@@ -1544,6 +1580,7 @@ private fun Sidebar(
     ) {
         Column {
             SideNavigationSection(title = { Text(stringResource(R.string.nav_group_library)) }) {
+                NavRow(stringResource(R.string.lib_featured), R.drawable.ic_featured, selected = featured, onClick = onFeatured)
                 CATEGORY_SECTIONS.forEach { s -> ShelfRow(s, current, counts) { onSelect(s) } }
                 // 更多 is a door, not a shelf: one row that stays where it is, its chevron saying
                 // whether the uncommon shelves are showing below it. Folded, the six or seven shelves a
@@ -1662,9 +1699,9 @@ private fun NavRow(
     SideNavigationItem(
         selected = selected,
         modifier = Modifier
-            // Air round the pill ([SideRowGap]): the item draws its chosen fill inside this modifier,
-            // so the padding parts the pills — a lit row no longer runs into the chosen one.
-            .padding(vertical = SideRowGap / 2)
+            // Keep Settings fully visible at 960 dp with Featured and the default shelves.
+            // Only the outer spacing changes. The PICO item keeps its full touch target.
+            .padding(vertical = 1.dp)
             .fillMaxWidth()
             .alpha(if (enabled) 1f else LocalDisableAlpha.current)
             .clip(NavRowShape)

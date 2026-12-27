@@ -9,6 +9,8 @@ import com.therealityteam.videoplayer.data.scrape.TmdbConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.therealityteam.videoplayer.ui.library.FeaturedSettings
+import com.therealityteam.videoplayer.ui.library.FeaturedWeights
 import org.json.JSONObject
 import java.io.File
 
@@ -136,6 +138,7 @@ data class AppSettings(
     val deviceId: String = "",
     /** What the other devices call this one; "" is the headset's own name. */
     val deviceName: String = "",
+    val featured: FeaturedSettings = FeaturedSettings(),
 )
 
 interface SettingsRepository {
@@ -246,6 +249,7 @@ class JsonSettingsRepository(context: Context) : SettingsRepository {
             syncLocation = o.optString("syncLocation", ""),
             deviceId = o.optString("deviceId", ""),
             deviceName = o.optString("deviceName", ""),
+            featured = o.optJSONObject("featured")?.readFeatured() ?: FeaturedSettings(),
         )
     }.getOrDefault(AppSettings())
 
@@ -294,9 +298,32 @@ class JsonSettingsRepository(context: Context) : SettingsRepository {
             .put("syncLocation", _settings.value.syncLocation)
             .put("deviceId", _settings.value.deviceId)
             .put("deviceName", _settings.value.deviceName)
+            .put("featured", _settings.value.featured.toJson())
         com.therealityteam.videoplayer.util.DurableFile.write(file, o.toString())
     }
 }
 
 /** How long the library goes before an opening of the app looks for new files again: 6 hours. */
 const val AUTO_SCAN_EVERY_MS = 6 * 60 * 60 * 1000L
+
+private fun JSONObject.readFeatured(): FeaturedSettings {
+    val defaults = FeaturedWeights()
+    fun weight(name: String, default: Int) = optInt(name, default).coerceIn(0, 100)
+    return FeaturedSettings(
+        startHere = optBoolean("startHere", true),
+        hideFinished = optBoolean("hideFinished", false),
+        weights = FeaturedWeights(
+            history = weight("history", defaults.history),
+            favourites = weight("favourites", defaults.favourites),
+            rating = weight("rating", defaults.rating),
+            freshness = weight("freshness", defaults.freshness),
+            repetition = weight("repetition", defaults.repetition),
+        ),
+    )
+}
+
+private fun FeaturedSettings.toJson() = JSONObject()
+    .put("startHere", startHere).put("hideFinished", hideFinished)
+    .put("history", weights.history).put("favourites", weights.favourites)
+    .put("rating", weights.rating).put("freshness", weights.freshness)
+    .put("repetition", weights.repetition)

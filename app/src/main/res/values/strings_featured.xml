@@ -1,0 +1,29 @@
+<resources>
+    <string name="featured_settings">Featured</string>
+    <string name="featured_scope">These settings affect the large banner and its covers only.</string>
+    <string name="featured_strategy">Recommendation style</string>
+    <string name="featured_for_you">For you</string>
+    <string name="featured_discover">Discover</string>
+    <string name="featured_rated">Top rated</string>
+    <string name="featured_art">Artwork first</string>
+    <string name="featured_custom">Custom</string>
+    <string name="featured_for_you_note">Balance the genres you watch and save with ratings and recent additions.</string>
+    <string name="featured_discover_note">Favour recent additions and give less space to repeated picks.</string>
+    <string name="featured_rated_note">Prioritise higher ratings. Unrated titles can still appear.</string>
+    <string name="featured_art_note">Prioritise wide backdrops and posters without using personal preferences.</string>
+    <string name="featured_custom_note">Custom weights are saved automatically. Set a factor to zero to ignore it.</string>
+    <string name="featured_weights">Weights · 0–100</string>
+    <string name="featured_history">Watch history</string>
+    <string name="featured_favourites">Favourites</string>
+    <string name="featured_rating">Ratings</string>
+    <string name="featured_freshness">New arrivals</string>
+    <string name="featured_repeats">Reduce repeats</string>
+    <string name="featured_hide_finished">Hide finished titles from Featured</string>
+    <string name="featured_start">Open Featured on launch for indexed libraries</string>
+    <string name="featured_private">All ranking runs on this headset. A cover counts once per day for 14 days. Clearing these records keeps your watch history.</string>
+    <string name="featured_reset">Restore defaults</string>
+    <string name="featured_clear">Clear display history</string>
+    <string name="featured_cleared">Display history cleared</string>
+    <string name="featured_tune">Tune Featured</string>
+    <string name="featured_no_unwatched">You have finished all eligible titles.</string>
+</resources>

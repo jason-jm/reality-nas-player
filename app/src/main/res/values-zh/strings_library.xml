@@ -95,4 +95,7 @@
     <string name="emby_connect">连接并浏览</string>
     <string name="emby_include">加入统一海报墙</string>
     <string name="emby_mode_hint">开启后会扫描此服务器。关闭后按服务器原有的媒体库和顺序浏览。</string>
+    <string name="lib_featured">精选</string>
+    <string name="lib_featured_today">今日精选</string>
+    <string name="lib_featured_more">查看全部</string>
 </resources>

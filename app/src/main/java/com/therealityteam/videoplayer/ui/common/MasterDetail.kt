@@ -86,14 +86,11 @@ import com.pico.spatial.ui.design.R as DesignR
  * is the same shape the home screen already uses (sidebar + poster wall), so these pages now read
  * as part of the same app rather than as forms bolted onto it.
  *
- * The master column is PICO's SideNavigation at the width its guidelines give a 1280dp window —
- * the same 316dp as the home screen's — so the detail pane never reflows while the user moves the
- * selection, and a source row has room for a name over a URI.
+ * A consistent left edge across the library, sources and settings leaves room for long paths.
  */
-private val MasterWidth = 316.dp
+internal val MasterWidth = 288.dp
 
-/** Detail-pane content is capped so lines of prose stay readable on a 1280dp-wide window. */
-private val DetailMaxWidth = 720.dp
+private val DetailMaxWidth = 960.dp
 
 /**
  * [SideNavigationItem]'s own corner (the design system's RadiusHuge). The row clips to it before

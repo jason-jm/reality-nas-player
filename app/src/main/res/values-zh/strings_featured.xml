@@ -1,0 +1,29 @@
+<resources>
+    <string name="featured_settings">精选</string>
+    <string name="featured_scope">推荐策略只影响顶部海报与选片区。</string>
+    <string name="featured_strategy">推荐策略</string>
+    <string name="featured_for_you">为你推荐</string>
+    <string name="featured_discover">探索新片</string>
+    <string name="featured_rated">高分优先</string>
+    <string name="featured_art">海报优先</string>
+    <string name="featured_custom">自定义</string>
+    <string name="featured_for_you_note">结合常看的类型和收藏偏好，兼顾评分与最近入库的影片。</string>
+    <string name="featured_discover_note">优先推荐新入库的影片，减少近期反复出现的片目。</string>
+    <string name="featured_rated_note">优先推荐评分较高的影片，未评分的影片仍有机会入选。</string>
+    <string name="featured_art_note">沿用原来的海报排序，优先选取有宽幅背景或封面的影片。</string>
+    <string name="featured_custom_note">自定义权重已自动保存。某项设为 0 后不参与推荐。</string>
+    <string name="featured_weights">推荐权重 · 0–100</string>
+    <string name="featured_history">观看历史</string>
+    <string name="featured_favourites">收藏偏好</string>
+    <string name="featured_rating">影片评分</string>
+    <string name="featured_freshness">入库新鲜度</string>
+    <string name="featured_repeats">减少重复推荐</string>
+    <string name="featured_hide_finished">精选不推荐已看完的影片</string>
+    <string name="featured_start">启动时优先打开精选（需有已索引来源）</string>
+    <string name="featured_private">推荐仅在头显上计算。近 14 天展示过的海报每天只计一次。清除展示记录会保留观看历史。</string>
+    <string name="featured_reset">恢复默认</string>
+    <string name="featured_clear">清除展示记录</string>
+    <string name="featured_cleared">展示记录已清除</string>
+    <string name="featured_tune">调整精选</string>
+    <string name="featured_no_unwatched">可推荐的影片都已看完。</string>
+</resources>

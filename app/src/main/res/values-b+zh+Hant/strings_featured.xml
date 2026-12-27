@@ -1,0 +1,29 @@
+<resources>
+    <string name="featured_settings">精選</string>
+    <string name="featured_scope">推薦策略只影響頂部海報與選片區。</string>
+    <string name="featured_strategy">推薦策略</string>
+    <string name="featured_for_you">為你推薦</string>
+    <string name="featured_discover">探索新片</string>
+    <string name="featured_rated">高分優先</string>
+    <string name="featured_art">海報優先</string>
+    <string name="featured_custom">自訂</string>
+    <string name="featured_for_you_note">結合常看的類型和收藏偏好，兼顧評分與最近加入的影片。</string>
+    <string name="featured_discover_note">優先推薦新加入的影片，減少近期反覆出現的片目。</string>
+    <string name="featured_rated_note">優先推薦評分較高的影片，未評分的影片仍有機會入選。</string>
+    <string name="featured_art_note">沿用原有的海報排序，優先選取有寬幅背景或封面的影片。</string>
+    <string name="featured_custom_note">自訂權重已自動儲存。某項設為 0 後不參與推薦。</string>
+    <string name="featured_weights">推薦權重 · 0–100</string>
+    <string name="featured_history">觀看紀錄</string>
+    <string name="featured_favourites">收藏偏好</string>
+    <string name="featured_rating">影片評分</string>
+    <string name="featured_freshness">新增時間</string>
+    <string name="featured_repeats">減少重複推薦</string>
+    <string name="featured_hide_finished">精選不推薦已看完的影片</string>
+    <string name="featured_start">啟動時優先開啟精選（需有已索引來源）</string>
+    <string name="featured_private">推薦僅在頭戴裝置上計算。近 14 天展示過的海報每天只計一次。清除展示紀錄會保留觀看紀錄。</string>
+    <string name="featured_reset">還原預設</string>
+    <string name="featured_clear">清除展示紀錄</string>
+    <string name="featured_cleared">展示紀錄已清除</string>
+    <string name="featured_tune">調整精選</string>
+    <string name="featured_no_unwatched">可推薦的影片都已看完。</string>
+</resources>
