@@ -35,6 +35,7 @@ import com.therealityteam.videoplayer.data.playback.SubtitleChoice
 import com.therealityteam.videoplayer.data.playback.TrackPreference
 import com.therealityteam.videoplayer.data.playback.AudioChoice
 import com.therealityteam.videoplayer.R
+import com.therealityteam.videoplayer.platform.PicoStreamService
 import com.therealityteam.videoplayer.data.repository.AppSettings
 import com.therealityteam.videoplayer.data.repository.APP_LANGUAGES
 import com.therealityteam.videoplayer.data.repository.METADATA_LANGUAGES
@@ -177,7 +178,7 @@ private fun liveLine(
 ): String = when (page) {
     SettingsPage.SCRAPE ->
         if (s.offlineScrape) stringResource(R.string.set_live_offline) else MetadataLanguage.nameOf(s.language)
-    SettingsPage.PLAYBACK -> {
+    SettingsPage.PLAYBACK -> if (s.preferPicoPlayer) stringResource(R.string.set_pico_player) else {
         // What the reader chose (字幕 简体中文 · 夜间模式), ahead of the engine, which nobody changes;
         // two at most, in the order the page lists them.
         val chosen = listOfNotNull(
@@ -376,7 +377,23 @@ private fun PlaybackPage(draft: AppSettings, edit: ((AppSettings.() -> AppSettin
     SheetHook("subtitle_pref") { pickSubtitles = true }
     SheetHook("audio_pref") { pickSound = true }
     DetailPane(title = stringResource(R.string.set_nav_play), subtitle = stringResource(R.string.set_play_sub)) {
-        // 观看 first: how a sitting runs is asked about far more often than which engine runs it.
+        val streaming by PicoStreamService.active.collectAsState()
+        val context = LocalContext.current
+        GroupLabel(stringResource(R.string.set_pico_player))
+        DetailSwitchRow(
+            title = stringResource(R.string.set_pico_prefer),
+            description = stringResource(R.string.set_pico_hint),
+            checked = draft.preferPicoPlayer,
+            onCheckedChange = { on -> edit { copy(preferPicoPlayer = on) } },
+        )
+        if (streaming) {
+            DetailActionRow(
+                title = stringResource(R.string.pico_stop_stream),
+                onClick = { PicoStreamService.stop(context) },
+                trailingIcon = null,
+            )
+        }
+
         GroupLabel(stringResource(R.string.set_viewing))
         DetailSwitchRow(
             title = stringResource(R.string.set_autoplay),

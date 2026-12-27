@@ -1,0 +1,8 @@
+<resources>
+    <string name="set_pico_player">PICO 系统播放器</string>
+    <string name="set_pico_prefer">使用 PICO 系统播放器打开视频</string>
+    <string name="set_pico_hint">默认关闭。开启后视频在 PICO 播放器的独立窗口中播放。使用外挂字幕、观看进度、连续播放或影院环境时，请关闭此选项。光盘与媒体服务器片库仍使用内置播放器。</string>
+    <string name="pico_streaming">正在向 PICO 系统播放器提供视频</string>
+    <string name="pico_stop_stream">结束串流</string>
+    <string name="pico_fallback">未能打开 PICO 系统播放器，已切换至内置播放。</string>
+</resources>

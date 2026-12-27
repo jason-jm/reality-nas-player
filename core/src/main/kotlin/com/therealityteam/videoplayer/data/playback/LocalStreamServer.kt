@@ -35,7 +35,29 @@ import kotlin.concurrent.thread
  * charset guessing — so a GBK or Big5 file beside a video on a share, still the common case for
  * Chinese subtitles, came out as mojibake.
  */
-class LocalStreamServer {
+class LocalStreamServer(private val independent: Boolean = false) {
+    private val sockets = ConcurrentHashMap.newKeySet<Socket>()
+    @Volatile private var lastUse = System.nanoTime()
+    val idleSeconds: Long get() = (System.nanoTime() - lastUse) / 1_000_000_000L
+    private val slots = java.util.concurrent.Semaphore(16)
+
+    /**
+     * A dedicated, unguessable URL for the system player. Probe size on the IO dispatcher
+     * before leaving our window, so an inaccessible file can be reported here.
+     */
+    fun externalUrl(location: String, name: String, user: String?, password: String?): String {
+        check(independent && streams.isEmpty())
+        val source = requireNotNull(imageSource(location, user, password))
+        try {
+            require(source.size() > 0) { "Empty or unreadable video" }
+            val safe = java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+            lastUse = System.nanoTime()
+            return register(java.util.UUID.randomUUID().toString(), safe, source)
+        } catch (e: Exception) {
+            source.close()
+            throw e
+        }
+    }
 
     /** What the server streams from: an SMB file, or (in tests) anything that can be read by range. */
     internal interface Source {
@@ -64,7 +86,24 @@ class LocalStreamServer {
         thread(isDaemon = true, name = "aura-stream-accept") {
             while (!s.isClosed) {
                 val sock = runCatching { s.accept() }.getOrNull() ?: break
-                pool.submit { runCatching { serve(sock) }; runCatching { sock.close() } }
+                if (!slots.tryAcquire()) { runCatching { sock.close() }; continue }
+                synchronized(this) {
+                    if (s.isClosed) {
+                        runCatching { sock.close() }
+                        slots.release()
+                        return@thread
+                    }
+                    sockets.add(sock)
+                    pool.submit {
+                        try {
+                            if (!s.isClosed) runCatching { sock.soTimeout = 10_000; serve(sock) }
+                        } finally {
+                            sockets.remove(sock)
+                            runCatching { sock.close() }
+                            slots.release()
+                        }
+                    }
+                }
             }
         }
     }
@@ -263,7 +302,7 @@ class LocalStreamServer {
         }
     }
 
-    /** Serve [source] under [name] — for tests, which have no share to read. */
+    /** Serve [source] under [name] for an external session or a test. */
     internal fun register(id: String, name: String, source: Source): String {
         ensureStarted()
         streams[id] = source
@@ -300,54 +339,79 @@ class LocalStreamServer {
         texts.remove(id)
     }
 
+    // A paused player may ask for new byte ranges later. Release its file and SMB session,
+    // leaving the local registration in place. The next request reopens them lazily.
+    @Synchronized
+    fun releaseIdleFiles() {
+        if (!independent || sockets.isNotEmpty() || idleSeconds < 30) return
+        streams.values.forEach { it.close() }
+        shares.closeAll()
+    }
+
+    @Synchronized
     fun shutdown() {
+        runCatching { server?.close() }
+        server = null
+        sockets.forEach { runCatching { it.close() } }
         streams.values.forEach { it.close() }
         streams.clear()
         pictures.values.forEach { it.close() }
         pictures.clear()
         texts.clear()
         shares.closeAll()
-        RemoteServers.closeAll()
-        runCatching { server?.close() }
-        server = null
+        if (!independent) RemoteServers.closeAll() else pool.shutdown()
     }
 
     // ---- HTTP ------------------------------------------------------------------------------
 
     private fun serve(sock: Socket) {
         val input = sock.getInputStream()
-        val out = sock.getOutputStream()
-        val requestLine = readLine(input) ?: return
-        var rangeStart = 0L
-        var rangeEnd = -1L
-        var hasRange = false
-        while (true) {
-            val h = readLine(input) ?: break
-            if (h.isEmpty()) break
-            if (h.startsWith("Range:", true)) {
-                Regex("""bytes=(\d*)-(\d*)""").find(h)?.let { m ->
-                    hasRange = true
-                    rangeStart = m.groupValues[1].toLongOrNull() ?: 0L
-                    rangeEnd = m.groupValues[2].toLongOrNull() ?: -1L
-                }
+        val output = sock.getOutputStream()
+        var servingVideo = false
+        val out = if (!independent) output else object : java.io.FilterOutputStream(output) {
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                output.write(b, off, len)
+                if (servingVideo) lastUse = System.nanoTime()
             }
+        }
+        val requestLine = readLine(input) ?: return
+        val method = requestLine.substringBefore(' ')
+        if (method != "GET" && method != "HEAD") { writeStatus(out, 405, "Method Not Allowed"); return }
+        var range: String? = null
+        var count = 0
+        while (true) {
+            val h = readLine(input) ?: return
+            if (h.isEmpty()) break
+            if (++count > 96) { writeStatus(out, 431, "Headers Too Large"); return }
+            if (h.startsWith("Range:", true)) range = h.substringAfter(':').trim()
         }
         // GET /<id>/<name> HTTP/1.1 — the name as the reader wrote it: escaped by most, but a space left
         // as it is by some (java.net.URL), which a split on spaces would cut the extension off.
         val path = requestLine.substringAfter(' ', "").substringBeforeLast(" HTTP/").let(::unescape).ifEmpty { return }
         val id = path.trim('/').substringBefore('/')
         val registered = streams[id] ?: run { writeStatus(out, 404, "Not Found"); return }
-        val stream = picturesOf(id, path, registered) ?: registered
+        val stream = if (independent) registered else picturesOf(id, path, registered) ?: registered
+        if (independent) {
+            servingVideo = true
+            lastUse = System.nanoTime()
+        }
 
-        val text = runCatching { textOf(id, path, stream) }.getOrNull()
+        val text = if (independent) null else runCatching { textOf(id, path, stream) }.getOrNull()
         // A server that could not be reached at all is said so (504), which the player does not ask again about
         // while a film is still opening (PatientLoadErrorPolicy); anything else that went wrong there is a 502.
         val size = text?.size?.toLong() ?: runCatching { stream.size() }.getOrElse { e ->
             if (unreachable(e)) writeStatus(out, 504, "Gateway Timeout") else writeStatus(out, 502, "Bad Gateway")
             return
         }
-        if (rangeEnd < 0 || rangeEnd >= size) rangeEnd = size - 1
-        if (rangeStart >= size) { writeStatus(out, 416, "Range Not Satisfiable"); return }
+        if (size < 0) { writeStatus(out, 502, "Bad Gateway"); return }
+        val hasRange = range != null
+        val bytes = if (range == null) 0L until size else byteRange(range, size)
+        if (bytes == null) {
+            out.write("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */$size\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+            return
+        }
+        val rangeStart = bytes.first
+        val rangeEnd = bytes.last
         val length = rangeEnd - rangeStart + 1
 
         val header = buildString {
@@ -359,6 +423,7 @@ class LocalStreamServer {
             append("Connection: close\r\n\r\n")
         }
         out.write(header.toByteArray())
+        if (method == "HEAD" || length == 0L) { out.flush(); return }
         if (text != null) out.write(text, rangeStart.toInt(), length.toInt()) else stream.copyRange(rangeStart, length, out)
         out.flush()
     }
@@ -423,11 +488,25 @@ class LocalStreamServer {
     private fun writeStatus(out: OutputStream, code: Int, msg: String) =
         runCatching { out.write("HTTP/1.1 $code $msg\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()) }
 
+    private fun byteRange(value: String, size: Long): LongRange? {
+        if (size <= 0) return null
+        val match = RANGE.matchEntire(value) ?: return null
+        val (first, last) = match.destructured
+        if (first.isEmpty()) {
+            val suffix = last.toLongOrNull()?.takeIf { it > 0 } ?: return null
+            return (size - suffix).coerceAtLeast(0L) until size
+        }
+        val start = first.toLongOrNull() ?: return null
+        val end = if (last.isEmpty()) size - 1 else last.toLongOrNull()?.coerceAtMost(size - 1) ?: return null
+        return (start..end).takeIf { start <= end }
+    }
+
     private fun readLine(input: java.io.InputStream): String? {
         val sb = StringBuilder()
         var c = input.read()
         if (c == -1) return null
         while (c != -1 && c != '\n'.code) {
+            if (sb.length > 16384) return null
             if (c != '\r'.code) sb.append(c.toChar())
             c = input.read()
         }
@@ -530,7 +609,10 @@ class LocalStreamServer {
 
         @Synchronized
         fun closeAll() {
-            entries.values.forEach { runCatching { it.client.close() } }
+            entries.values.forEach { entry ->
+                runCatching { entry.connection.close(true) }
+                runCatching { entry.client.close() }
+            }
             entries.clear()
             unreachableUntil.clear()
         }
@@ -602,7 +684,7 @@ class LocalStreamServer {
         override fun copyRange(start: Long, length: Long, out: OutputStream) {
             val f = file()
             try {
-                val buf = ByteArray(MAX_READ)
+                val buf = ByteArray(minOf(length, MAX_READ.toLong()).toInt())
                 var chunk = FIRST_READ
                 var offset = start
                 var remaining = length
@@ -749,6 +831,7 @@ class LocalStreamServer {
                 it is java.net.SocketTimeoutException || it is java.net.UnknownHostException
         }
 
+        private val RANGE = Regex("""bytes=(\d*)-(\d*)""", RegexOption.IGNORE_CASE)
         private val TEXT_SUBTITLES = setOf("srt", "ass", "ssa", "vtt")
         /** A request's first read from the share, and the size its reads grow to. */
         private const val FIRST_READ = 64 * 1024

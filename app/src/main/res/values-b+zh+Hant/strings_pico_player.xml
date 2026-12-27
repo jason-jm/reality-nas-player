@@ -1,0 +1,8 @@
+<resources>
+    <string name="set_pico_player">PICO 系統播放器</string>
+    <string name="set_pico_prefer">使用 PICO 系統播放器開啟影片</string>
+    <string name="set_pico_hint">預設關閉。開啟後影片會在 PICO 播放器的獨立視窗中播放。如需外掛字幕、觀看進度、連續播放或影院環境，請關閉這個選項。光碟與媒體伺服器片庫仍使用內建播放器。</string>
+    <string name="pico_streaming">正在串流至 PICO 系統播放器</string>
+    <string name="pico_stop_stream">停止串流</string>
+    <string name="pico_fallback">無法開啟 PICO 系統播放器，已改用內建播放器。</string>
+</resources>

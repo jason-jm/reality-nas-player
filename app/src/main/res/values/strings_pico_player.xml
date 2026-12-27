@@ -1,0 +1,8 @@
+<resources>
+    <string name="set_pico_player">PICO video player</string>
+    <string name="set_pico_prefer">Open videos in the PICO player</string>
+    <string name="set_pico_hint">Off by default. The PICO player handles playback in its own window. Use the built-in player for sidecar subtitles, watch progress, episode queues and cinema environments. Discs and media server libraries always use the built-in player.</string>
+    <string name="pico_streaming">Streaming to the PICO video player</string>
+    <string name="pico_stop_stream">Stop streaming</string>
+    <string name="pico_fallback">Could not open the PICO player. Using the built-in player.</string>
+</resources>

@@ -136,6 +136,7 @@ data class AppSettings(
     val deviceId: String = "",
     /** What the other devices call this one; "" is the headset's own name. */
     val deviceName: String = "",
+    val preferPicoPlayer: Boolean = false,
 )
 
 interface SettingsRepository {
@@ -246,6 +247,7 @@ class JsonSettingsRepository(context: Context) : SettingsRepository {
             syncLocation = o.optString("syncLocation", ""),
             deviceId = o.optString("deviceId", ""),
             deviceName = o.optString("deviceName", ""),
+            preferPicoPlayer = o.optBoolean("preferPicoPlayer", false),
         )
     }.getOrDefault(AppSettings())
 
@@ -294,6 +296,7 @@ class JsonSettingsRepository(context: Context) : SettingsRepository {
             .put("syncLocation", _settings.value.syncLocation)
             .put("deviceId", _settings.value.deviceId)
             .put("deviceName", _settings.value.deviceName)
+            .put("preferPicoPlayer", _settings.value.preferPicoPlayer)
         com.therealityteam.videoplayer.util.DurableFile.write(file, o.toString())
     }
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.therealityteam.videoplayer.R
+import com.therealityteam.videoplayer.platform.PicoStreamService
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Button
@@ -299,9 +300,26 @@ private fun AuraAppContent() {
     }
 
     fun play(item: MediaItem, queue: List<MediaItem>, startMs: Long? = null) {
-        playbackVm.open(item, queue, startMs = startMs)
-        navigator.openWindowContainer(VIDEO_WC_ID, tag = VIDEO_WC_TAG)
-        navigator.closeWindowContainer()
+        fun builtIn() {
+            PicoStreamService.stop(hookContext)
+            playbackVm.open(item, queue, startMs = startMs)
+            navigator.openWindowContainer(VIDEO_WC_ID, tag = VIDEO_WC_TAG)
+            navigator.closeWindowContainer()
+        }
+        val src = configuredSources.firstOrNull { it.id == item.sourceId }
+        if (startMs != null || !settingsRepo.get().preferPicoPlayer || !PicoStreamService.supports(item, src)) {
+            builtIn()
+            return
+        }
+        hookScope.launch {
+            val opened = PicoStreamService.open(hookContext, item, src) {
+                downloadActions?.downloader?.store?.localCopy(item.id)?.absolutePath
+            }
+            if (!opened) {
+                android.widget.Toast.makeText(hookContext, R.string.pico_fallback, android.widget.Toast.LENGTH_SHORT).show()
+                builtIn()
+            }
+        }
     }
 
     // Launch-intent play hook (see DeepLink). Waits for GROUPS, not items: grouping runs
